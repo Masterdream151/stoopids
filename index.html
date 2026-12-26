@@ -78,6 +78,8 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
 #sign.on{transform:translate(-50%,0) rotate(-1.5deg);opacity:1}#sign small{display:block;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}#sign b{font:400 22px/1.15 Knewave,Rubik,sans-serif;text-transform:uppercase}
 #coinflip{position:absolute;left:50%;top:50%;width:130px;margin:-65px 0 0 -65px;z-index:2;pointer-events:none}
 .nick{display:block;width:100%;min-height:54px;padding:8px 14px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:400 22px/1.2 Knewave,Rubik,sans-serif;text-align:center;user-select:text;-webkit-user-select:text;touch-action:auto}
+.acct{text-align:left;font:700 17px/1.2 Rubik,sans-serif;margin-bottom:12px}#aF label{display:block;margin:12px 0 4px;font-weight:800}#aF #aN{min-height:1.4em}
+.which{display:grid;gap:12px;margin-top:14px}.which button{text-align:left;padding:12px 16px;line-height:1.35}.which i{display:block;font-style:normal;font-size:14px;font-weight:800;color:var(--mute)}.which b{display:block;font-size:19px}.which small{font-size:14px;font-weight:700}
 .hair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px!important}.hair button{padding:6px 8px 10px;line-height:1.25;font-size:14px}.hair svg{width:92px;margin:0 auto}.hair b{display:block;font-weight:900;font-size:16px}.hair small{display:block;font-size:13px;font-weight:700;color:var(--mute)}.hair .on{background:#e8ffc0}
 .row .only{flex:none;color:var(--mute);font-weight:800}
 </style>
@@ -144,7 +146,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
     <h1>Stoopids</h1>
     <p class="sub">63 monsters. Zero good decisions.</p>
     <div id="cast" aria-hidden="true"></div>
-    <div id="tbtn"><span id="tnote" hidden></span><button id="tGo" class="sun" disabled>Loading</button><div id="tmore"><button id="tNew" hidden>Start over</button><button id="tLoad" hidden>Load game</button></div></div>
+    <div id="tbtn"><span id="tnote" hidden></span><button id="tGo" class="sun" disabled>Loading</button><div id="tmore"><button id="tNew" hidden>Start over</button><button id="tLoad" hidden>Load game</button><button id="tAcct" hidden>Log in</button></div></div>
     <div id="gout" class="full" hidden><b>You greened out</b><p>Sit down. Drink some water. You are fine.</p></div>
   </section>
 
@@ -246,6 +248,8 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
 <script src="gangs.js"></script>
 <script src="roomart.js"></script>
 <script src="rooms.js"></script>
+<script src="firebase-config.js"></script>
+<script src="account.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
