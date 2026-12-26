@@ -1,6 +1,9 @@
-/* Turns on accounts. Both values come from your Firebase project settings, under Your apps.
-   They are meant to be public: what keeps saves private is firestore.rules, so do not skip those. */
+/* Turns on accounts. Same Firebase project as Dragon Dash, so one login works in both games.
+   These values are public on purpose: what keeps saves private is firestore.rules. */
 self.FIREBASE = {
-  apiKey: '',
-  projectId: ''
+  apiKey: 'AIzaSyDVkENitfKTI8ychbd_CIzF4AY4DyR83Pc',
+  projectId: 'dragon-dash-remix',
+  saves: 'stoopids',
+  sharedWith: 'Dragon Dash',
+  alsoErase: ['saves']
 };

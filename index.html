@@ -136,6 +136,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
   #gout{z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:#0f2a18;color:#dff5d8;text-align:center}#gout[hidden]{display:none}#gout b{font:400 clamp(36px,11vw,72px)/1.05 Knewave,Rubik,sans-serif;color:#7ae04a}
   #tbtn{z-index:3;position:absolute;left:0;right:0;bottom:22px;display:flex;flex-direction:column;align-items:center;gap:12px}
   #tbtn button{min-width:230px;min-height:54px;font:400 18px/1.1 Knewave,Rubik,sans-serif}
+  #tLog:not([hidden])+#tGo{background:var(--card)}
   #tbtn #tmore{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:0 12px}#tbtn #tmore button{min-width:0;min-height:48px;font-size:15px;padding:6px 14px}
   @media(max-width:350px){#tbtn #tmore button{font-size:13px;padding:6px 10px}}@media(max-height:620px){#tbtn{bottom:12px;gap:9px}}
   .code{display:block;width:100%;height:150px;margin-top:12px;padding:10px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:700 16px/1.35 ui-monospace,Menlo,monospace;word-break:break-all;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}
@@ -146,7 +147,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
     <h1>Stoopids</h1>
     <p class="sub">64 monsters. Zero good decisions.</p>
     <div id="cast" aria-hidden="true"></div>
-    <div id="tbtn"><span id="tnote" hidden></span><button id="tGo" class="sun" disabled>Loading</button><div id="tmore"><button id="tNew" hidden>Start over</button><button id="tLoad" hidden>Load game</button><button id="tAcct" hidden>Log in</button></div></div>
+    <div id="tbtn"><span id="tnote" hidden></span><button id="tLog" class="sun" hidden>Log in or sign up</button><button id="tGo" class="sun" disabled>Loading</button><div id="tmore"><button id="tNew" hidden>Start over</button><button id="tLoad" hidden>Load game</button><button id="tAcct" hidden>Account</button></div></div>
     <div id="gout" class="full" hidden><b>You greened out</b><p>Sit down. Drink some water. You are fine.</p></div>
   </section>
 
