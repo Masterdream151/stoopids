@@ -1,16 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Dragon Dash saves
     match /saves/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['code', 'updatedAt'])
-        && request.resource.data.code is string
-        && request.resource.data.code.size() < 1000;
-    }
-    // Stoopids saves
-    match /stoopids/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['json', 'at'])
