@@ -1,5 +1,5 @@
 /* ============================================================
-   THE BAGGIES AND THE BOTTLES: numbers 57 to 63.
+   THE BAGGIES AND THE BOTTLES: numbers 57 to 63, and the strawberry vape, 64.
    Four little apple bags that never evolve, and three bottles that
    grow from a 12 oz into a 40. Loads after newcrew.js, before frames.js.
    ============================================================ */
@@ -62,7 +62,17 @@ const COOLER = [
     LL('M40 82L36 104', 11, '#a8703e') + LL('M56 86L58 105', 11, '#a8703e') + foot(32, 109, '#a8703e', '#6a4220', 11, 7) + foot(54, 110, '#a8703e', '#6a4220', 11, 7) + claw(31, 109) + claw(53, 110) + B('M26 54C28 40 56 38 66 50C72 64 68 88 56 94C38 98 26 84 26 54Z', '#a8703e', '#6a4220', F(el(42, 82, 13, 14), '#e8c08a')) +
     LL('M28 60Q44 70 62 58', 6, '#2a2436') + [[33, 63], [44, 66], [55, 62]].map(([x, y]) => spike(x, y + 4, 180, '#e8eef4', '#98a4b8', 8, 3.4)).join('') +
     B('M44 14C46 -4 60 -10 66 -2C70 8 64 22 56 28Z', '#6a4220', '#452810') + B('M34 4C54 0 68 16 66 34C64 52 48 58 30 56C14 56 0 50 0 40C2 30 14 28 20 22C22 12 26 6 34 4Z', '#a8703e', '#6a4220', F('M-4 34C16 26 34 34 36 58H-4Z', '#e8c08a')) + B('M26 10C20 -8 8 -12 6 -2C6 10 14 18 22 22Z', '#6a4220', '#452810') + F(el(4, 34, 6.500, 5), K) + wired(28, 24, 9.500, -2, 1) + wired(48, 22, 10.500, -1, -1) + L('M16 14L34 18M60 8L42 15', 4.400) +
-    B('M2 42C12 47 30 47 44 40C46 54 34 60 22 60C10 60 2 54 2 42Z', '#6a1836', '#3a0a1c', F(el(24, 58, 10, 4), '#ff8a9a')) + [8, 16, 24, 32, 39].map((x, i) => fang(x, 44.500 - (i > 3 ? 2 : 0), 7, 3)).join('') + [[4, 58, 6], [13, 63, 7], [24, 65, 7], [35, 62, 6], [16, 71, 4], [28, 74, 3.6]].map(([x, y, r]) => bod(x, y, r, r * .9, '#fffaf0', '#d8cfe0', '', 2.2)).join('') }
+    B('M2 42C12 47 30 47 44 40C46 54 34 60 22 60C10 60 2 54 2 42Z', '#6a1836', '#3a0a1c', F(el(24, 58, 10, 4), '#ff8a9a')) + [8, 16, 24, 32, 39].map((x, i) => fang(x, 44.500 - (i > 3 ? 2 : 0), 7, 3)).join('') + [[4, 58, 6], [13, 63, 7], [24, 65, 7], [35, 62, 6], [16, 71, 4], [28, 74, 3.6]].map(([x, y, r]) => bod(x, y, r, r * .9, '#fffaf0', '#d8cfe0', '', 2.2)).join('') },
+{ id: 64, name: 'Chuffa Chuff', fruit: 'Strawberry lollipop vape', type: 'Munchies', alt: 'Stoned', base: [60, 74, 52, 80], rate: .45, vb: [-25, -47, 167], sig: { n: 'Burnt Hit', p: 66, fx: 'burn', ch: 60 },
+  dex: 'Tastes like a strawberry lollipop. The battery has been on one percent since March. It says it can quit whenever it wants.',
+  art: () => LL('M46 98L43 108', 8, '#2a2436') + LL('M76 98L79 108', 8, '#2a2436') + [40, 80].map(x => B(`M${x - 13} 115Q${x - 13} 106 ${x - 3} 106H${x + 8}V115Z`, '#ff2f7e', '#a8104a', F(`M${x - 13} 112h21v3h-21Z`, '#fffaf0'), 3)).join('') +
+    LL('M30 62C14 62 6 52 4 40', 7, '#2a2436') + LL('M92 60C108 62 116 72 112 84', 7, '#2a2436') +
+    /* its own lollipop, in its own hand */ LL('M4 46L-1 8', 3.4, '#fffaf0') + B(el(-2, -4, 14), '#ff4a6a', '#b81a3a', L('M-2 -4C4 -10 8 0 0 3C-10 6 -13 -8 -3 -13C8 -16 14 -2 6 6', 3, '#ffd0da') + hi(-7, -10, 3, 2, -30)) + bod(4, 40, 7, 6.500, '#fffaf0', '#cfc6d8') + bod(112, 85, 7, 6.500, '#fffaf0', '#cfc6d8') +
+    /* mouthpiece and cap */ B('M37 -4L40 -26Q41 -31 47 -31H61Q67 -31 68 -26L71 -4Z', '#3a3548', '#17131f', F('M46 -26h6l-1 20h-6Z', '#6a6480')) + B('M28 8V0L35 -7H72L94 0V8Z', '#2f2a3c', '#120f1a', F('M33 -1h58v3h-58Z', '#5a5470')) +
+    B('M28 6H94V96Q94 102 88 102H34Q28 102 28 96Z', '#ff7ab8', '#d02a80', [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4 + .2; return F(`M61 60L${(61 + Math.cos(a) * 90).toFixed(1)} ${(60 + Math.sin(a) * 90).toFixed(1)}L${(61 + Math.cos(a + .36) * 90).toFixed(1)} ${(60 + Math.sin(a + .36) * 90).toFixed(1)}Z`, '#ffc4e0', .55); }).join('') + F('M31 8h6v88h-6Z', '#fff', .5)) + B('M28 96H94V98Q94 103 88 103H34Q28 103 28 98Z', '#2f2a3c', '#120f1a', '', 3) +
+    /* strawberry belly badge */ B('M61 92C50 86 46 76 50 71C54 67 58 69 61 71C64 69 68 67 72 71C76 76 72 86 61 92Z', '#f0304a', '#a01024', dots([[55, 76, 1.200], [61, 78, 1.200], [67, 76, 1.200], [58, 83, 1.200], [64, 83, 1.200]], '#ffe27a'), 2.600) + B('M61 72L52 69L57 66L61 62L65 66L70 69Z', '#4aa63c', '#23661c', '', 2.200) + bod(86, 91, 2.600, 2.600, '#ff2020', '#a00000', '', 1.600) +
+    wired(47, 27, 12.500, -2, 1) + wired(75, 27, 12.500, -2, 1) + bag(47, 41, 8) + bag(75, 41, 8) + L('M34 13L56 17M88 13L66 17', 4) + B('M44 48C52 45 70 45 78 48C77 60 69 62 61 62C53 62 45 60 44 48Z', '#5a0c2a', '#34061a', F(el(61, 60, 9, 4), '#ff8a9a') + F('M47 47h28v4h-28Z', '#fff')) +
+    puff(82, -26, .95) + puff(103, -32, .7) }
 ];
 const FORTIES = {
 61: [{ lv: 26, name: 'Old English 40', dex: 'Now a full 40, and a Lord. Challenges people to duels at 11 in the morning. Outside a gas station. In a cape.',
@@ -91,5 +101,6 @@ for (const [i, ...v] of [[57, -7.5, -14, 138], [58, -10.8, -17.5, 141.5], [59, -
 for (const id in FORTIES) { DEX[id].evo = FORTIES[id]; EVO_COUNT += FORTIES[id].length; }
 Object.assign(ANIM, {
   sig57: { a: 'wave', small: ['zed', 'smoke'], tint: '#9a6236' }, sig58: { a: 'barrage', small: ['tool', 'chip'] }, sig59: { a: 'brawl', small: ['tool', 'bolt'] }, sig60: { a: 'orbit', small: ['heart', 'disco'] },
+  sig64: { a: 'blast', small: ['smoke', 'flame'], tint: '#ff7ab8' },
   sig61: { a: 'drop', big: 'bottle' }, sig62: { a: 'quake', small: ['bottle', 'brick'] }, sig63: { a: 'blast', small: ['bottle', 'bone'] }
 });
