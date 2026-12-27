@@ -16,13 +16,19 @@ service cloud.firestore {
       allow list: if request.query.limit <= 50;
       allow delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['name', 'cred', 'at'])
+        && request.resource.data.keys().hasOnly(['name', 'cred', 'at', 'bagged', 'shiny'])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 16
         && request.resource.data.cred is int
         && request.resource.data.cred >= 0
         && request.resource.data.cred <= 99999999
+        && request.resource.data.get('bagged', 0) is int
+        && request.resource.data.get('bagged', 0) >= 0
+        && request.resource.data.get('bagged', 0) <= 500
+        && request.resource.data.get('shiny', 0) is int
+        && request.resource.data.get('shiny', 0) >= 0
+        && request.resource.data.get('shiny', 0) <= 500
         && request.resource.data.at is int;
     }
   }

@@ -115,11 +115,13 @@ const badName = n => { const a = n.toLowerCase().replace(/[@4]/g, 'a').replace(/
 const alias = () => { if (S.alias) return S.alias; try { return tidyName(localStorage.getItem('stoopidsalias')); } catch (e) { return ''; } };
 function setAlias(n) { if (n) S.alias = n; else delete S.alias; try { n ? localStorage.setItem('stoopidsalias', n) : localStorage.removeItem('stoopidsalias'); } catch (e) {} }
 let nameSaid = 0, posted = '', postAt = 0, posting = false;
+/* every kind counts once, so doubles add nothing. Nobody ever leaves your squad or couch, so the shiny ones can be counted there */
+const nBagged = () => ROSTER.filter(c => S.caught[c.id]).length, nShiny = () => new Set([...S.party, ...S.box].filter(m => m.gold).map(m => m.id)).size;
 /* puts your line on the RANKINGS. Quiet unless it is told to be loud; true once it is up there */
 async function rankMe(now, loud) {
-  if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), k = () => [BOARD.id, name, cred].join('|');
+  if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), bagged = nBagged(), shiny = nShiny(), k = () => [BOARD.id, name, cred, bagged, shiny].join('|');
   if (posted === k()) return true; if (!now && Date.now() - postAt < 60000) return false; posting = true; postAt = Date.now(); let err = null;
-  try { await BOARD.post({ name, cred }); posted = k(); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
+  try { const all = await BOARD.post({ name, cred, bagged, shiny }); posted = k(); if (!all) setTimeout(() => { posted = ''; }, 600000); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
 }
 const boardSay = e => e.code === 'OFFLINE' ? e.message : 'RANKINGS are not open yet. They are coming soon.';
 /* asks for a street name; true once there is one */
@@ -133,17 +135,33 @@ const askAlias = () => sheet('Street Name/Alias', `<p>What do they call you out 
     sfx.catch(); done(true); toast(msg, 3400); nameSaid = Date.now();
   };
 });
+/* the three boards take turns, five seconds each. Touch the list and it waits for you */
+const BOARDS = [
+  { k: 'cred', t: 'Street cred', u: 'street cred', mine: () => Math.round(S.cred) },
+  { k: 'bagged', t: 'Bagged', u: 'Stoopids bagged', of: 1, mine: () => nBagged() },
+  { k: 'shiny', t: 'Shiny', u: 'shiny ones bagged', of: 1, mine: () => nShiny() }
+];
+const TURN = 5000, HOLD = 12000; let boardAt = 0;
 async function rankings() {
-  const go = await sheet('RANKINGS', `<div id="rkY"></div><div id="rkL" role="status"><p>Asking around...</p></div><p class="note" style="margin-top:14px">Top 50 by street cred, everywhere. Yours updates by itself while you play.</p>`, async (b, done) => {
-    const L = b.querySelector('#rkL'), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, name = alias();
-    const y = b.querySelector('#rkY'), me = el('div', 'rkme'), who = el('div'); who.append(el('small', '', 'Your street name'), el('b', '', name || 'Nobody knows you yet'), el('small', '', `${big(S.cred)} street cred`)); const ch = el('button', '', name ? 'Change' : 'Pick one'); ch.onclick = () => { sfx.tap(); done('name'); }; me.append(who, ch); y.append(me);
-    try {
-      await Promise.race([rankMe(true), new Promise(r => setTimeout(r, 5000))]); const T = await BOARD.top(), mine = T.findIndex(r => r.id === BOARD.id); L.textContent = '';
-      if (!T.length) { L.append(el('p', '', 'Nobody is on here yet. Be the first.')); return; }
-      const ol = el('ol', 'lb'); let place = 0, last = -1; T.forEach((r, i) => { if (r.cred !== last) { place = i + 1; last = r.cred; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === mine ? ' lbu' : '')), t = tidyName(r.name), c = Number.isFinite(r.cred) ? Math.max(0, r.cred) : 0, m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === mine ? 'You, ' : '') + RANKS[rankOf(c)].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', big(c))); ol.append(li); }); L.append(ol);
-      if (mine < 0 && name && T.length >= 50) L.append(el('p', 'note', `You need ${big(T[T.length - 1].cred + 1)} street cred to get on here.`));
-    } catch (e) { L.textContent = ''; L.append(el('p', '', boardSay(e))); }
+  let live = true, timer = 0;
+  const go = await sheet('RANKINGS', `<div id="rkY"></div><div id="rkT" class="lbt" role="group" aria-label="Pick a list">${BOARDS.map((q, i) => `<button data-b="${i}">${q.t}<i></i></button>`).join('')}</div><h3 id="rkH" class="lbh"></h3><div id="rkL"><p>Asking around...</p></div><p class="note" style="margin-top:14px">Top 50 everywhere. Yours updates by itself while you play. The list changes every 5 seconds. Touch it and it waits for you. Each Stoopid counts once, so doubles do not add up.</p>`, async (b, done) => {
+    const L = b.querySelector('#rkL'), H = b.querySelector('#rkH'), tabs = [...b.querySelectorAll('[data-b]')], el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, name = alias(), got = {};
+    const y = b.querySelector('#rkY'), me = el('div', 'rkme'), who = el('div'), mineL = el('small'); who.append(el('small', '', 'Your street name'), el('b', '', name || 'Nobody knows you yet'), mineL); const ch = el('button', '', name ? 'Change' : 'Pick one'); ch.onclick = () => { sfx.tap(); done('name'); }; me.append(who, ch); y.append(me);
+    const list = q => {
+      const T = got[q.k]; L.textContent = ''; if (!T) { L.append(el('p', '', 'Asking around...')); return; } if (T.code) { L.append(el('p', '', boardSay(T))); return; }
+      const rows = q.k === 'cred' ? T : T.filter(r => r.n > 0).sort((a, b) => b.n - a.n || b.cred - a.cred), at = rows.findIndex(r => r.id === BOARD.id);
+      if (!rows.length) { L.append(el('p', '', q.k === 'shiny' ? 'Nobody has bagged a shiny one yet. Be the first.' : 'Nobody is on here yet. Be the first.')); return; }
+      const ol = el('ol', 'lb'); let place = 0, last = -1;
+      rows.forEach((r, i) => { const c = Number.isFinite(r.n) ? Math.max(0, r.n) : 0; if (c !== last) { place = i + 1; last = c; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === at ? ' lbu' : '')), t = tidyName(r.name), m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === at ? 'You, ' : '') + RANKS[rankOf(Math.max(0, r.cred || 0))].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', (q.k === 'shiny' ? '\u2605 ' : '') + (q.of ? `${Math.min(c, ROSTER.length)}/${ROSTER.length}` : big(c)))); ol.append(li); }); L.append(ol);
+      if (at < 0 && name && rows.length >= 50) L.append(el('p', 'note', `You need more than ${big(rows[rows.length - 1].n)} ${q.u} to get on here.`));
+    };
+    const turn = (ms = TURN) => { clearTimeout(timer); if (!live) return; const bar = tabs[boardAt].querySelector('i'); bar.getAnimations?.().forEach(a => a.cancel()); if (ms === TURN) bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, fill: 'forwards' }); timer = setTimeout(() => { if (document.hidden) return turn(); show((boardAt + 1) % BOARDS.length); }, ms); };
+    const show = (i, ms) => { if (!live) return; tabs[boardAt].querySelector('i').getAnimations?.().forEach(a => a.cancel()); boardAt = i; const q = BOARDS[i]; tabs.forEach((t, n) => { t.className = n === i ? 'on' : ''; t.setAttribute('aria-pressed', n === i); }); H.textContent = q.k === 'cred' ? 'Most street cred' : q.k === 'bagged' ? 'Most different Stoopids bagged' : 'Most different shiny ones'; mineL.textContent = q.of ? `${q.mine()} of ${ROSTER.length} ${q.u}` : `${big(q.mine())} ${q.u}`; list(q); b.scrollTop = 0; turn(ms); };
+    tabs.forEach((t, i) => t.onclick = () => { sfx.tap(); show(i, HOLD); }); for (const ev of ['pointerdown', 'touchmove', 'wheel']) L.addEventListener(ev, () => turn(HOLD), { passive: true }); b.onscroll = () => { if (b.scrollTop > 4) turn(HOLD); };
+    show(0, 60000); clearTimeout(timer); try { await Promise.race([rankMe(true), new Promise(r => setTimeout(r, 5000))]); } catch (e) {}
+    await Promise.all(BOARDS.map(async q => { try { got[q.k] = await BOARD.top(q.k); } catch (e) { got[q.k] = Object.assign(e, { code: e.code || 'X' }); } })); if (live) { list(BOARDS[boardAt]); turn(); }
   });
+  live = false; clearTimeout(timer); $('sb').onscroll = null; boardAt = 0;
   if (go === 'name') { await askAlias(); titleButtons(); return rankings(); }
 }
 /* ---------- accounts, on your own website only: see account.js ---------- */
