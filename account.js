@@ -13,7 +13,7 @@
     const keep = () => { try { me ? localStorage.setItem(KEY, JSON.stringify(me)) : localStorage.removeItem(KEY); } catch (e) {} };
     const SAY = { EMAIL_EXISTS: `That email already has an account${F.sharedWith ? `, maybe from ${F.sharedWith}` : ''}. Tap I have an account to log in, or reset the password there.`, INVALID_LOGIN_CREDENTIALS: 'That email and password do not match.', EMAIL_NOT_FOUND: 'That email and password do not match.', INVALID_PASSWORD: 'That email and password do not match.', INVALID_EMAIL: 'That email does not look right.', MISSING_EMAIL: 'Type your email first.', MISSING_PASSWORD: 'Type a password.', WEAK_PASSWORD: 'Use a longer password, at least 6 characters.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Use a stronger password.', TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes.', USER_DISABLED: 'This account was turned off.', PERMISSION_DENIED: 'Online saving is not switched on for this game yet. Your game is still saved on this device.', CREDENTIAL_TOO_OLD_LOGIN_AGAIN: 'Log out and back in first, then try again.', OPERATION_NOT_ALLOWED: 'Accounts are not turned on for this site yet.', CONFIGURATION_NOT_FOUND: 'Accounts are not turned on for this site yet.' };
     const oops = (code, extra) => Object.assign(new Error(SAY[code] || 'That did not work. Try again in a minute.'), { code }, extra);
-    const call = async (url, o) => { let r; try { r = await fetch(url, o); } catch (e) { throw Object.assign(new Error('Cannot reach the internet right now.'), { code: 'OFFLINE' }); } const j = await r.json().catch(() => ({})); if (!r.ok) throw oops(j.error?.status === 'PERMISSION_DENIED' ? 'PERMISSION_DENIED' : String(j.error?.message || j.error?.status || '').split(/[ :]/)[0] || 'HTTP', { http: r.status, status: j.error?.status }); return j; };
+    const call = async (url, o) => { let r; try { r = await fetch(url, o); } catch (e) { throw Object.assign(new Error('Cannot reach the internet right now.'), { code: 'OFFLINE' }); } let j = await r.json().catch(() => ({})); if (!r.ok && Array.isArray(j)) j = j[0] || {}; if (!r.ok) throw oops(j.error?.status === 'PERMISSION_DENIED' ? 'PERMISSION_DENIED' : String(j.error?.message || j.error?.status || '').split(/[ :]/)[0] || 'HTTP', { http: r.status, status: j.error?.status }); return j; };
     const auth = (what, body) => call(`${ID}${what}?key=${F.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const took = (j, email) => { me = { uid: j.localId, email: j.email || email, rt: j.refreshToken }; tok = j.idToken; till = Date.now() + (+j.expiresIn - 120) * 1000; stamp = null; keep(); };
     const token = async () => {
@@ -22,6 +22,31 @@
       catch (e) { if (['TOKEN_EXPIRED', 'INVALID_REFRESH_TOKEN', 'USER_NOT_FOUND', 'USER_DISABLED'].includes(e.code)) { me = null; tok = ''; keep(); e.out = true; } throw e; }
     };
     const doc = () => `${FS}/${F.saves || 'saves'}/${me.uid}`, head = async () => ({ Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' });
+    /* RANKINGS: one public line per player, with a street name and street cred. Never the email.
+       Guests get a quiet nameless pass from Firebase, so only they can change their own line. */
+    const GK = 'stoopidsguest', RK = uid => `${FS}/rankings/${uid}`; let gh = null, gtok = '', gtill = 0; try { gh = JSON.parse(localStorage.getItem(GK)); if (!gh?.uid || !gh.rt) gh = null; } catch (e) {}
+    const gkeep = () => { try { gh ? localStorage.setItem(GK, JSON.stringify(gh)) : localStorage.removeItem(GK); } catch (e) {} };
+    const gtoken = async make => {
+      if (gh && gtok && Date.now() < gtill) return gtok;
+      if (gh) try { const j = await call(`${TK}?key=${F.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(gh.rt) }); gtok = j.id_token; gtill = Date.now() + (+j.expires_in - 120) * 1000; gh.rt = j.refresh_token || gh.rt; gkeep(); return gtok; }
+      catch (e) { if (!['TOKEN_EXPIRED', 'INVALID_REFRESH_TOKEN', 'USER_NOT_FOUND', 'USER_DISABLED'].includes(e.code)) throw e; gh = null; gtok = ''; gkeep(); }
+      if (!make) return ''; const j = await auth('signUp', { returnSecureToken: true }); gh = { uid: j.localId, rt: j.refreshToken }; gtok = j.idToken; gtill = Date.now() + (+j.expiresIn - 120) * 1000; gkeep(); return gtok;
+    };
+    /* once you log in, your guest line goes away so you are not on there twice */
+    const dropGuest = async () => { if (!gh) return; const t = await gtoken(); if (t) { await call(RK(gh.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + t } }); await auth('delete', { idToken: t }).catch(() => {}); } gh = null; gtok = ''; gkeep(); };
+    self.BOARD = {
+      get id() { return me?.uid || gh?.uid || ''; },
+      async post({ name, cred }) {
+        const mine = !!me, t = mine ? await token() : await gtoken(1), id = mine ? me?.uid : gh?.uid; if (!id) return;
+        await call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields: { name: { stringValue: name }, cred: { integerValue: String(cred) }, at: { integerValue: String(Date.now()) } } }) });
+        if (mine) dropGuest().catch(() => {});
+      },
+      async top() {
+        const j = await call(`${FS}:runQuery?key=${F.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'rankings' }], orderBy: [{ field: { fieldPath: 'cred' }, direction: 'DESCENDING' }], limit: 50 } }) });
+        return j.filter(r => r.document).map(({ document: d }) => ({ id: d.name.split('/').pop(), name: String(d.fields?.name?.stringValue || ''), cred: +(d.fields?.cred?.integerValue || 0) }));
+      },
+      async drop() { if (me) await call(RK(me.uid), { method: 'DELETE', headers: await head() }); }
+    };
     self.ACCOUNT = {
       get in() { return !!me; }, get email() { return me?.email || ''; }, shared: F.sharedWith || '',
       join: async (email, password) => took(await auth('signUp', { email, password, returnSecureToken: true }), email),
@@ -29,7 +54,7 @@
       forgot: email => auth('sendOobCode', { requestType: 'PASSWORD_RESET', email }),
       logout() { me = null; tok = ''; stamp = null; keep(); },
       /* erases the saved game, then the login itself */
-      async remove() { const t = await token(); for (const c of [F.saves || 'saves', ...(F.alsoErase || [])]) await call(`${FS}/${c}/${me.uid}`, { method: 'DELETE', headers: await head() }); await auth('delete', { idToken: t }); this.logout(); },
+      async remove() { const t = await token(); for (const c of [F.saves || 'saves', ...(F.alsoErase || [])]) await call(`${FS}/${c}/${me.uid}`, { method: 'DELETE', headers: await head() }); await self.BOARD.drop().catch(e => { if (e.code !== 'PERMISSION_DENIED') throw e; }); await auth('delete', { idToken: t }); this.logout(); },
       /* null when there is no saved game yet */
       async read() { try { const j = await call(doc(), { headers: await head() }); stamp = j.updateTime; return { json: j.fields?.json?.stringValue || '', at: +(j.fields?.at?.integerValue || 0) }; } catch (e) { if (e.http === 404) { stamp = ''; return null; } throw e; } },
       /* refuses to write over a save another device made since we last looked: throws with e.clash */
