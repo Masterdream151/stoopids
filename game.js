@@ -52,12 +52,12 @@ const REFILL = 5 * 60 * 1000;
 /* Street cred. Whatever your fighter earns levels it up, and the same number goes on your own name.
    Your total sets your rank, and every rank keeps the perks below it. */
 const RANKS = [
-  { n: 'Nobody', at: 0, perk: 'You can Flex once per fight, if you hit hard enough to back it up.' },
+  { n: 'Nobody', at: 0, perk: 'You can Flex in a fight, if you hit hard enough to back it up.' },
   { n: 'Somebody\'s Cousin', at: 400, perk: '10% off at every corner store.', off: .1 },
   { n: 'Known Around Here', at: 1800, perk: 'Nobody tries to stop you. Run always works.' },
   { n: 'Block Famous', at: 5000, perk: '25% more bread from every fight.' },
   { n: 'Respected', at: 11000, perk: '20% off, and most stash owners let it slide.', off: .2 },
-  { n: 'Untouchable', at: 22000, perk: 'A Flex that works also drops their attack and defense.' },
+  { n: 'Untouchable', at: 22000, perk: 'Your first Flex in a fight also drops their attack and defense, if it works.' },
   { n: 'Neighborhood Myth', at: 45000, perk: '30% off, and wild ones ask to join you way more.', off: .3 }
 ];
 const rankOf = c => RANKS.reduce((r, q, i) => c >= q.at ? i : r, 0), rank = () => rankOf(S.cred), big = n => n.toLocaleString('en-US');
@@ -474,7 +474,7 @@ async function battle(o) {
     return true;
   }
   const choose = () => new Promise(res => {
-    const f = DEX[foe.id].type; $('bmsg').textContent = `Your turn! What will ${nm(me)} do?`; $('bFlex').disabled = !!flexed || !!o.ban?.flex; $('bFlex').innerHTML = o.ban?.flex ? 'Not here' : flexed ? 'Flexed' : `Flex<small>${flexWorks() ? 'Works' : 'Flops'}</small>`; $('bmoves').style.visibility = $('bacts').style.visibility = 'visible';
+    const f = DEX[foe.id].type; $('bmsg').textContent = `Your turn! What will ${nm(me)} do?`; $('bFlex').disabled = !!o.ban?.flex; $('bFlex').innerHTML = o.ban?.flex ? 'Not here' : `Flex<small>${flexWorks() ? 'Works' : 'Flops'}</small>`; $('bmoves').style.visibility = $('bacts').style.visibility = 'visible';
     const usable = me.moves.filter(id => !blocked(me, id));
     $('bmoves').innerHTML = me.moves.map((id, i) => { const v = MOVES[id], e = v.p ? eff(v.t, f) : 1; return `<button class="mv" style="background:${TYPES[v.t].d}" data-i="${i}" ${usable.includes(id) || !usable.length ? '' : 'disabled'}><b>${v.n}</b><small>${!usable.includes(id) && usable.length ? blocked(me, id) : v.p ? ptxt(v, me) + (e > 1 ? ', strong here' : e < 1 ? ', weak here' : '') : cap(fxText(v).replace('may ', ''))}</small></button>`; }).join('');
     const done = v => { $('bmoves').style.visibility = $('bacts').style.visibility = 'hidden'; pickAct = null; res(v); };
@@ -485,19 +485,20 @@ async function battle(o) {
       if (a === 'bag') { const have = Object.keys(ITEMS).filter(k => { const i = ITEMS[k]; return !i.ball && !i.level && !i.fakeid && !i.auto && !i.ride && S.bag[k] > 0 && i.cat !== o.ban?.cat; }); if (!have.length && o.ban?.cat) return void ($('bmsg').textContent = o.ban.t); if (!have.length) return void ($('bmsg').textContent = 'Nothing useful in your pockets.'); const k = await sheet('Use an item', itemRows(have), bindItems); if (!k) return; if (ITEMS[k].acid) { if (TRIP.on()) return void ($('bmsg').textContent = 'You are already on one. That is plenty.'); S.bag[k]--; trip(); return void ($('bmsg').textContent = `You took it. In the middle of a fight. ${nm(me)} is staring at you.`); }
         if (ITEMS[k].fight) { const no = noUse(k); if (no) return void ($('bmsg').textContent = no); return done({ street: k }); }
         const m = await chooseMon('Use ' + ITEMS[k].n + ' on', m => canUse(k, m)); if (!m) return; useItem(k, m); if (m === me) upd($('pm'), me, true); return done({ used: k, on: m }); }
-      if (a === 'flex') { if (!flexed) done({ flex: 1 }); return; }
+      if (a === 'flex') return done({ flex: 1 });
       if (a === 'crew') { const m = await chooseMon('Swap in', m => m.hp > 0 && m !== me); if (m) done({ swap: m }); } };
   });
   /* Flex: once per fight, and it takes your turn. No luck in it: your attack has to beat their attack AND their defense.
      Then it takes 10 to 20% of their full health. Boosts from the fight count, so brass knuckles help */
   const now3 = (m, i, k) => Math.round(stat(m, i) * mod(m.b[k])), flexWorks = () => { const a = now3(me, 1, 'atk'); return a > now3(foe, 1, 'atk') && a > now3(foe, 2, 'def'); };
   async function flex() {
-    const F = nm(foe), r = rank(), a = now3(me, 1, 'atk'), ok = flexWorks(), blocked2 = a > now3(foe, 1, 'atk'), c = DEX[foe.id]; flexed = 1; sfx.up();
+    const F = nm(foe), r = rank(), a = now3(me, 1, 'atk'), ok = flexWorks(), blocked2 = a > now3(foe, 1, 'atk'), c = DEX[foe.id], first = !flexed++, maxed = foe.b.atk >= 3; sfx.up();
     await bmsg(pick(['"Do you know who I AM?"', 'You cracked your knuckles at it for way too long.', 'You told it your name. Slowly.', '"Ask about me."']), 900); if (!quiet()) await fxs.play(el(me), el(foe), 'Drip', { a: 'rings', small: ['coin', 'star'] }, !ok);
-    if (!ok) { shift(foe, 'atk', 1); sfx.miss(); await bmsg(blocked2 ? pick([`${F} has too much defense to care. Its attack went up!`, `It bounced right off ${F}. Its attack went up!`]) : pick([`${F} hits harder than ${nm(me)} and knows it. Its attack went up!`, `${F} laughed so hard it got stronger. Attack up!`, `${F} said "who?" Its attack went up!`]), 1300); return false; }
-    if (!o.trainer && !o.legend && Math.random() < (r > 5 ? .55 : .14 + r * .05) * Math.min(1, c.rate * 1.6)) { sfx.catch(); await bmsg(`${F} heard about you. It wants to roll with you!`, 1500); $('foe').style.visibility = 'hidden'; return keep(); }
+    if (!ok) { shift(foe, 'atk', 1); sfx.miss(); await bmsg(maxed ? `${F} is not even listening anymore.` : blocked2 ? pick([`${F} has too much defense to care. Its attack went up!`, `It bounced right off ${F}. Its attack went up!`]) : pick([`${F} hits harder than ${nm(me)} and knows it. Its attack went up!`, `${F} laughed so hard it got stronger. Attack up!`, `${F} said "who?" Its attack went up!`]), 1300); return false; }
+    /* only the first Flex of a fight can talk it into joining. After that it just hurts */
+    if (first && !o.trainer && !o.legend && Math.random() < (r > 5 ? .55 : .14 + r * .05) * Math.min(1, c.rate * 1.6)) { sfx.catch(); await bmsg(`${F} heard about you. It wants to roll with you!`, 1500); $('foe').style.visibility = 'hidden'; return keep(); }
     const pct = 10 + Math.random() * 10, d = Math.min(foe.hp, Math.max(1, Math.round(maxhp(foe) * pct / 100))); await hurt(foe, d, '#ffe14a', 1); await bmsg(`${F} felt that in its soul. The Flex took ${Math.round(pct)}% of its health!`, 1200);
-    if (r > 4 && foe.hp > 0) { shift(foe, 'atk', -1); shift(foe, 'def', -1); await bmsg(`${F} is SHOOK, too. Attack and defense dropped!`, 1000); } return false;
+    if (first && r > 4 && foe.hp > 0) { shift(foe, 'atk', -1); shift(foe, 'def', -1); await bmsg(`${F} is SHOOK, too. Attack and defense dropped!`, 1000); } return false;
   }
   /* what you pull out of your pockets mid fight. Each one takes your turn. */
   const noUse = k => { const b = me.b; return k === 'vape' && me.dg >= 2 ? `${nm(me)} is already hard to see.` : k === 'pill' && me.st?.k === 'tweak' ? `${nm(me)} is already tweakin.` : k === 'lean' && b.def >= 3 ? `${nm(me)} cannot get any slower than this.` : k === 'brass' && b.atk >= 3 ? `${nm(me)} is out of knuckles.` : k === 'paint' && foe.b.atk <= -3 && foe.b.def <= -3 ? `${nm(foe)} is out of face.` : k === 'loosey' && b.spd >= 3 ? `${nm(me)} is already vibrating.` : k === 'ski' && robbed ? 'You are already robbing this one.' : ''; };
@@ -1052,7 +1053,7 @@ $('tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-t="${k}
 $('mx').onclick = () => { sfx.tap(); closeMenu(); };
 function closeMenu() { $('menu').hidden = true; mode = 'walk'; goal(); if (S.party.length) save(); }
 const credCard = () => { const r = rank(), q = RANKS[r + 1], a = RANKS[r].at; return `<button id="credB"><span class="r"><b>${RANKS[r].n}</b><span>${big(S.cred)} cred</span></span><span class="bar xp"><i style="width:${q ? (S.cred - a) / (q.at - a) * 100 : 100}%"></i></span><small>${q ? `${big(q.at - S.cred)} more to be ${q.n}` : 'There is nothing above you. Go home.'}. Tap for perks.</small></button>`; };
-const credSheet = () => sheet('Street cred', `<p>Win fights to earn it. It levels up whoever is fighting, and it goes on your name too.</p><p class="note" style="margin-top:8px">Chains, legends and stashes pay extra. Losing a fight or walking away from a trainer costs you some, but you never drop a rank.</p><h3 class="sec">Your name on the street</h3>` + RANKS.map((q, i) => `<div class="row ${i > rank() ? 'cno' : ''}"><div>${q.n}<small>${q.perk}</small></div><span class="ctag ${i === rank() ? 'now' : ''}">${i === rank() ? 'You' : i < rank() ? 'Got it' : big(q.at)}</span></div>`).join('') + '<h3 class="sec">Flex</h3><p>Once per fight you can Flex on them. It uses your turn and takes 10 to 20% of their full health.</p><p style="margin-top:8px">It only works if your attack is higher than their attack and higher than their defense. The button tells you before you press it. A wild one might even join you instead. If it flops, they laugh and hit harder.</p>');
+const credSheet = () => sheet('Street cred', `<p>Win fights to earn it. It levels up whoever is fighting, and it goes on your name too.</p><p class="note" style="margin-top:8px">Chains, legends and stashes pay extra. Losing a fight or walking away from a trainer costs you some, but you never drop a rank.</p><h3 class="sec">Your name on the street</h3>` + RANKS.map((q, i) => `<div class="row ${i > rank() ? 'cno' : ''}"><div>${q.n}<small>${q.perk}</small></div><span class="ctag ${i === rank() ? 'now' : ''}">${i === rank() ? 'You' : i < rank() ? 'Got it' : big(q.at)}</span></div>`).join('') + '<h3 class="sec">Flex</h3><p>You can Flex on them as many times as you want in a fight. Each one uses your turn and takes 10 to 20% of their full health.</p><p style="margin-top:8px">It only works if your attack is higher than their attack and higher than their defense. The button tells you before you press it. Your <b>first</b> Flex on a wild one has a chance to make it join you instead. After that, a Flex just hurts. If it flops, they laugh and hit harder.</p>');
 function openMenu(t) {
   tab = t; mode = 'menu'; held = -1; path = []; $('menu').hidden = false; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); const b = $('mb'), H1 = { crew: 'Your squad', bag: 'Pockets', guide: 'Rap Sheet', map: 'Map', more: 'More' }; $('mh').textContent = H1[t]; b.scrollTop = 0;
   if (t === 'crew') { b.innerHTML = S.party.length ? credCard() + (self.BOARD ? '<button id="rkB" class="sun">RANKINGS</button>' : '') + `<p class="note" style="margin-bottom:10px">The first one walks with you and battles first. Tap one for its moves.</p><div class="cards">${S.party.map((m, i) => card(m, 'p' + i, i ? '' : 'lead')).join('')}</div><h3 class="sec">On your couch</h3>${S.box.length ? `<div class="cards">${S.box.map((m, i) => card(m, 'b' + i)).join('')}</div>` : '<p class="note">Anything you bag past six crashes here.</p>'}` : '<p class="note">Nobody yet. Talk to Granny Smoke by the crossroads.</p>'; if ($('rkB')) $('rkB').onclick = async () => { sfx.tap(); await rankings(); }; if ($('credB')) $('credB').onclick = async () => { sfx.tap(); await credSheet(); }; b.querySelectorAll('.card').forEach(c => c.onclick = async () => { sfx.tap(); const k = c.dataset.i, L0 = k[0] === 'p' ? S.party : S.box; await monSheet(L0[+k.slice(1)], L0); openMenu('crew'); }); }
