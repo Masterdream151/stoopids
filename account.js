@@ -34,18 +34,21 @@
     };
     /* once you log in, your guest line goes away so you are not on there twice */
     const dropGuest = async () => { if (!gh) return; const t = await gtoken(); if (t) { await call(RK(gh.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + t } }); await auth('delete', { idToken: t }).catch(() => {}); } gh = null; gtok = ''; gkeep(); };
+    /* `at` is seconds, then three digits for bagged and three for shiny. The first rules take any whole number there,
+       so all three boards work whichever rules are published. The separate fields are only needed past 50 players. */
+    const packAt = (g, s) => Math.floor(Date.now() / 1000) * 1e6 + Math.min(999, g) * 1000 + Math.min(999, s), unAt = a => a > 1e15 ? { bagged: Math.floor(a / 1000) % 1000, shiny: a % 1000 } : { bagged: 0, shiny: 0 };
+    let thin = false;
     self.BOARD = {
       get id() { return me?.uid || gh?.uid || ''; },
       async post({ name, cred, bagged, shiny }) {
         const mine = !!me, t = mine ? await token() : await gtoken(1), id = mine ? me?.uid : gh?.uid; if (!id) return;
-        const int = v => ({ integerValue: String(v) }), base = { name: { stringValue: name }, cred: int(cred), at: int(Date.now()) }, put = fields => call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields }) });
-        /* rules from before the bagged and shiny boards only take the first three */
-        let all = true; try { await put({ ...base, bagged: int(bagged), shiny: int(shiny) }); } catch (e) { if (e.code !== 'PERMISSION_DENIED') throw e; await put(base); all = false; }
-        if (mine) dropGuest().catch(() => {}); return all;
+        const int = v => ({ integerValue: String(v) }), base = { name: { stringValue: name }, cred: int(cred), at: int(packAt(bagged, shiny)) }, put = fields => call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields }) });
+        if (!thin) try { await put({ ...base, bagged: int(bagged), shiny: int(shiny) }); } catch (e) { if (e.code !== 'PERMISSION_DENIED') throw e; await put(base); thin = true; } else await put(base);
+        if (mine) dropGuest().catch(() => {});
       },
       async top(by = 'cred') {
         const j = await call(`${FS}:runQuery?key=${F.apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'rankings' }], orderBy: [{ field: { fieldPath: by }, direction: 'DESCENDING' }], limit: 50 } }) });
-        return j.filter(r => r.document).map(({ document: d }) => ({ id: d.name.split('/').pop(), name: String(d.fields?.name?.stringValue || ''), cred: +(d.fields?.cred?.integerValue || 0), n: +(d.fields?.[by]?.integerValue || 0) }));
+        return j.filter(r => r.document).map(({ document: d }) => ({ id: d.name.split('/').pop(), name: String(d.fields?.name?.stringValue || ''), cred: +(d.fields?.cred?.integerValue || 0), ...unAt(+(d.fields?.at?.integerValue || 0)) }));
       },
       async drop() { if (me) await call(RK(me.uid), { method: 'DELETE', headers: await head() }); }
     };

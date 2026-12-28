@@ -121,7 +121,7 @@ const nBagged = () => ROSTER.filter(c => S.caught[c.id]).length, nShiny = () => 
 async function rankMe(now, loud) {
   if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), bagged = nBagged(), shiny = nShiny(), k = () => [BOARD.id, name, cred, bagged, shiny].join('|');
   if (posted === k()) return true; if (!now && Date.now() - postAt < 60000) return false; posting = true; postAt = Date.now(); let err = null;
-  try { const all = await BOARD.post({ name, cred, bagged, shiny }); posted = k(); if (!all) setTimeout(() => { posted = ''; }, 600000); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
+  try { await BOARD.post({ name, cred, bagged, shiny }); posted = k(); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
 }
 const boardSay = e => e.code === 'OFFLINE' ? e.message : 'RANKINGS are not open yet. They are coming soon.';
 /* asks for a street name; true once there is one */
@@ -149,7 +149,7 @@ async function rankings() {
     const y = b.querySelector('#rkY'), me = el('div', 'rkme'), who = el('div'), mineL = el('small'); who.append(el('small', '', 'Your street name'), el('b', '', name || 'Nobody knows you yet'), mineL); const ch = el('button', '', name ? 'Change' : 'Pick one'); ch.onclick = () => { sfx.tap(); done('name'); }; me.append(who, ch); y.append(me);
     const list = q => {
       const T = got[q.k]; L.textContent = ''; if (!T) { L.append(el('p', '', 'Asking around...')); return; } if (T.code) { L.append(el('p', '', boardSay(T))); return; }
-      const rows = q.k === 'cred' ? T : T.filter(r => r.n > 0).sort((a, b) => b.n - a.n || b.cred - a.cred), at = rows.findIndex(r => r.id === BOARD.id);
+      const rows = q.k === 'cred' ? T : T.filter(r => r.n > 0), at = rows.findIndex(r => r.id === BOARD.id);
       if (!rows.length) { L.append(el('p', '', q.k === 'shiny' ? 'Nobody has bagged a shiny one yet. Be the first.' : 'Nobody is on here yet. Be the first.')); return; }
       const ol = el('ol', 'lb'); let place = 0, last = -1;
       rows.forEach((r, i) => { const c = Number.isFinite(r.n) ? Math.max(0, r.n) : 0; if (c !== last) { place = i + 1; last = c; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === at ? ' lbu' : '')), t = tidyName(r.name), m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === at ? 'You, ' : '') + RANKS[rankOf(Math.max(0, r.cred || 0))].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', (q.k === 'shiny' ? '\u2605 ' : '') + (q.of ? `${Math.min(c, ROSTER.length)}/${ROSTER.length}` : big(c)))); ol.append(li); }); L.append(ol);
@@ -159,7 +159,10 @@ async function rankings() {
     const show = (i, ms) => { if (!live) return; tabs[boardAt].querySelector('i').getAnimations?.().forEach(a => a.cancel()); boardAt = i; const q = BOARDS[i]; tabs.forEach((t, n) => { t.className = n === i ? 'on' : ''; t.setAttribute('aria-pressed', n === i); }); H.textContent = q.k === 'cred' ? 'Most street cred' : q.k === 'bagged' ? 'Most different Stoopids bagged' : 'Most different shiny ones'; mineL.textContent = q.of ? `${q.mine()} of ${ROSTER.length} ${q.u}` : `${big(q.mine())} ${q.u}`; list(q); b.scrollTop = 0; turn(ms); };
     tabs.forEach((t, i) => t.onclick = () => { sfx.tap(); show(i, HOLD); }); for (const ev of ['pointerdown', 'touchmove', 'wheel']) L.addEventListener(ev, () => turn(HOLD), { passive: true }); b.onscroll = () => { if (b.scrollTop > 4) turn(HOLD); };
     show(0, 60000); clearTimeout(timer); try { await Promise.race([rankMe(true), new Promise(r => setTimeout(r, 5000))]); } catch (e) {}
-    await Promise.all(BOARDS.map(async q => { try { got[q.k] = await BOARD.top(q.k); } catch (e) { got[q.k] = Object.assign(e, { code: e.code || 'X' }); } })); if (live) { list(BOARDS[boardAt]); turn(); }
+    try {
+      const all = await BOARD.top('cred'), more = all.length < 50 ? [] : (await Promise.all(['bagged', 'shiny'].map(k => BOARD.top(k).catch(() => [])))).flat(), every = [...new Map([...all, ...more].map(r => [r.id, r])).values()];
+      for (const q of BOARDS) got[q.k] = (q.k === 'cred' ? all : every).map(r => ({ ...r, n: r[q.k] })).sort((x, z) => z.n - x.n || z.cred - x.cred).slice(0, 50);
+    } catch (e) { for (const q of BOARDS) got[q.k] = Object.assign(e, { code: e.code || 'X' }); } if (live) { list(BOARDS[boardAt]); turn(); }
   });
   live = false; clearTimeout(timer); $('sb').onscroll = null; boardAt = 0;
   if (go === 'name') { await askAlias(); titleButtons(); return rankings(); }
