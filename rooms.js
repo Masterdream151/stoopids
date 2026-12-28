@@ -8,7 +8,7 @@
    ============================================================ */
 function makeRooms(C) {
   const { $, g, say, sheet, toast, sfx, beep, ITEMS, MAXLV, DEX, rnd, pick, clamp, wait, calm } = C, S = () => C.S, D4 = [[0, 1], [0, -1], [-1, 0], [1, 0]], ease = (a, b, t) => a + (b - a) * t;
-  const byId = {}; for (const l of LOCATIONS) { byId[l.id] = l; l.w = l.interiorGrid[0].length; l.h = l.interiorGrid.length; }
+  const byId = {}; for (const l of [...LOCATIONS, ...SEWERS]) { byId[l.id] = l; l.w = l.interiorGrid[0].length; l.h = l.interiorGrid.length; }
   let L0 = null; const R0 = { x: 0, y: 0, dir: 1, t: 1, fx: 0, fy: 0, step: 0, tail: null }, N = {}; let path = [], bumpT = 0, V = {}, sparkle = 0, jolt = {}, trainT = 0;
   const has = k => (S().bag[k] || 0) > 0, flag = k => !!S().beat[k], setFlag = k => { S().beat[k] = 1; }, lines = (n, ...a) => say(n.n || '', a), near = (d = 0, lo = 3) => clamp(C.topLv() + d, lo, MAXLV);
   const roll = l => { let r = Math.random() * l.reduce((a, w) => a + w[1], 0); for (const [i, w] of l) if ((r -= w) < 0) return i; return l[0][0]; };
@@ -18,11 +18,11 @@ function makeRooms(C) {
   const ready = async who => { if (C.alive().length) return true; await say(who || '', [S().party.length ? 'Your whole squad is laying down. Get a Fresh Fade first.' : 'You need a Stoopid for that. Go see Granny Smoke.']); return false; };
 
   /* ---------- the engine ---------- */
-  const cell = (x, y) => L0.interiorGrid[y]?.[x] ?? '#', npcAt = (x, y) => L0.npcs.map(n => N[n.id]).find(n => n && n.x === x && n.y === y && !n.gone);
+  const cell = (x, y) => { const c = L0.interiorGrid[y]?.[x] ?? '#'; return L0.sewer ? SW.cell(c) : c; }, npcAt = (x, y) => L0.npcs.map(n => N[n.id]).find(n => n && n.x === x && n.y === y && !(L0.sewer && SW.gone(n)));
   const trigAt = (x, y) => L0.triggers.find(t => x >= t.x && x < t.x + (t.w || 1) && y >= t.y && y < t.y + (t.h || 1));
   const canGo = (x, y) => '.~D'.includes(cell(x, y)) && !npcAt(x, y) && !(L0.solids || []).some(([a, b]) => a === x && b === y);
   const place = (x, y, d) => { Object.assign(R0, { x, y, fx: x, fy: y, t: 1, dir: d, tail: { x, y, fx: x, fy: y } }); path = []; };
-  const art = l => Promise.all([C.SPR['room_' + l.id] ? 0 : C.raster('room_' + l.id, C.wrap(roomArt(l), l.w, l.h), l.w, l.h, 96), ...[...l.props.map(p => p[0]), ...({ bodega: ['cat', 'chipsBare'], pawn: ['crate'], station: ['train'] }[l.id] || [])].map(k => C.SPR['rp_' + k] ? 0 : C.raster('rp_' + k, C.wrap(RART[k][2](), RART[k][0], RART[k][1]), RART[k][0], RART[k][1]))]);
+  const art = l => l.sewer ? Promise.all(SW.pics()) : Promise.all([C.SPR['room_' + l.id] ? 0 : C.raster('room_' + l.id, C.wrap(roomArt(l), l.w, l.h), l.w, l.h, 96), ...[...l.props.map(p => p[0]), ...({ bodega: ['cat', 'chipsBare'], pawn: ['crate'], station: ['train'] }[l.id] || [])].map(k => C.SPR['rp_' + k] ? 0 : C.raster('rp_' + k, C.wrap(RART[k][2](), RART[k][0], RART[k][1]), RART[k][0], RART[k][1]))]);
   const fade = async () => C.flash('#000', calm ? 1 : 200);
   const sign = l => { const e = $('sign'); e.innerHTML = '<small>Now entering</small><b></b>'; e.lastChild.textContent = l.name; e.classList.remove('on'); e.offsetWidth; e.classList.add('on'); clearTimeout(sign.t); sign.t = setTimeout(() => e.classList.remove('on'), 2600); };
   const creak = () => { beep(150, .12, 'square', .04, 0, 210); setTimeout(() => beep(880, .16, 'triangle', .05), 130); };
@@ -45,14 +45,16 @@ function makeRooms(C) {
   }
   function arrive() {
     if (cell(R0.x, R0.y) === 'D') return C.guard(leave);
-    const h = step(); if (h) return C.guard(h);
-    const e = L0.encounterTable; if (cell(R0.x, R0.y) === '~' && C.alive().length && Math.random() < (e.chance || .13)) return C.guard(async () => { const id = roll(e.wild); await C.battle({ foes: [wildOne(id, lvOf(e), e.shiny || .02)] }); });
+    const h = step() || L0.sewer && SW.step(); if (h) return C.guard(h);
+    const e = L0.encounterTable; if (cell(R0.x, R0.y) === '~' && C.alive().length && Math.random() < (e.chance || .13)) return C.guard(async () => { const id = roll(e.wild); await C.battle({ foes: [wildOne(id, L0.sewer ? rnd(...SW.lvs(e.lv)) : lvOf(e), e.shiny || .02)], hi: L0.sewer ? 'Something came up out of the sludge!' : '' }); });
   }
   const facing = () => { const x = R0.x + D4[R0.dir][0], y = R0.y + D4[R0.dir][1]; return npcAt(x, y) || trigAt(x, y); };
   const act = () => { const n = facing(); if (n && ACT[n.act]) C.guard(async () => { sfx.tap(); if (n.look && !n.still) n.dir = [1, 0, 3, 2][R0.dir]; await ACT[n.act](n); }); };
-  function tap(px, py) {
+  /* in the sewers a tap goes around the sludge when it can */
+  function tap(px, py) { if (L0.sewer && cell(R0.x, R0.y) !== '~') { tapOn(px, py, 1); if (path.length) return; } tapOn(px, py); }
+  function tapOn(px, py, dry) {
     const x = Math.floor((px + cam.x) / C.T), y = Math.floor((py + cam.y) / C.T); let tx = x, ty = y; if (!npcAt(x, y) && npcAt(x, y + 1) && !trigAt(x, y)) ty++; else if (!trigAt(x, y) && !canGo(x, y) && trigAt(x, y + 1)) ty++; const solid = !canGo(tx, ty), k = (a, b) => b * 99 + a, from = new Map([[k(R0.x, R0.y), null]]), q = [[R0.x, R0.y]]; let hit = null; path = [];
-    while (q.length) { const [a, b] = q.shift(); if (a === tx && b === ty || solid && Math.abs(a - tx) + Math.abs(b - ty) === 1) { hit = [a, b]; break; } for (let d = 0; d < 4; d++) { const X = a + D4[d][0], Y = b + D4[d][1]; if (!from.has(k(X, Y)) && canGo(X, Y) && (cell(X, Y) !== 'D' || X === tx && Y === ty)) { from.set(k(X, Y), [a, b, d]); q.push([X, Y]); } } }
+    while (q.length) { const [a, b] = q.shift(); if (a === tx && b === ty || solid && Math.abs(a - tx) + Math.abs(b - ty) === 1) { hit = [a, b]; break; } for (let d = 0; d < 4; d++) { const X = a + D4[d][0], Y = b + D4[d][1]; if (!from.has(k(X, Y)) && canGo(X, Y) && !(dry && cell(X, Y) === '~') && (cell(X, Y) !== 'D' || X === tx && Y === ty)) { from.set(k(X, Y), [a, b, d]); q.push([X, Y]); } } }
     if (!hit) return; let c = from.get(k(...hit)); while (c) { path.unshift(c[2]); c = from.get(k(c[0], c[1])); } if (solid && (npcAt(tx, ty) || trigAt(tx, ty))) path.push({ face: D4.findIndex(([a, b]) => hit[0] + a === tx && hit[1] + b === ty) });
   }
   /* tough ones in the station wander, and start something if you get close */
@@ -67,10 +69,11 @@ function makeRooms(C) {
     if (R0.t < 1) { R0.t = Math.min(1, R0.t + dt / 150); if (R0.t === 1) arrive(); if (!L0) return; }
     if (R0.t >= 1 && C.mode === 'walk' && !C.busy) { const d = C.want(); if (d >= 0) { path = []; tryMove(d); } else if (path.length) { const s = path.shift(); if (s.face !== undefined) { R0.dir = s.face; act(); } else tryMove(s); } }
     roam(now, dt); const px = ease(R0.fx, R0.x, R0.t), py = ease(R0.fy, R0.y, R0.t), top = 92;
-    cam.x = W1 <= vw ? (W1 - vw) / 2 : clamp((px + .5) * T - vw / 2, 0, W1 - vw); cam.y = H1 <= vh - top ? -top - (vh - top - H1) / 2 : clamp((py + .5) * T - vh / 2, -top, H1 - vh); const ox = Math.round(cam.x * C.dpr) / C.dpr, oy = Math.round(cam.y * C.dpr) / C.dpr, look = ROOMS_LOOK[L0.id];
-    g.setTransform(C.dpr, 0, 0, C.dpr, 0, 0); g.globalAlpha = 1; g.fillStyle = look.far; g.fillRect(0, 0, vw, vh); const bg = C.SPR['room_' + L0.id]; if (bg) g.drawImage(bg.c, -ox, -oy, W1, H1);
+    cam.x = W1 <= vw ? (W1 - vw) / 2 : clamp((px + .5) * T - vw / 2, 0, W1 - vw); cam.y = H1 <= vh - top ? -top - (vh - top - H1) / 2 : clamp((py + .5) * T - vh / 2, -top, H1 - vh); const ox = Math.round(cam.x * C.dpr) / C.dpr, oy = Math.round(cam.y * C.dpr) / C.dpr, look = L0.sewer ? { far: '#1a120d' } : ROOMS_LOOK[L0.id];
+    g.setTransform(C.dpr, 0, 0, C.dpr, 0, 0); g.globalAlpha = 1; g.fillStyle = look.far; g.fillRect(0, 0, vw, vh); const bg = C.SPR['room_' + L0.id]; if (L0.sewer) SW.paint(now, ox, oy, T); else if (bg) g.drawImage(bg.c, -ox, -oy, W1, H1);
     const L1 = [], shake = (k, a = .05) => { const j = jolt[k] && now - jolt[k] < 600; return calm ? 0 : j ? Math.sin(now / 20) * T * .07 : a ? Math.sin(now / 24) * T * a * (Math.sin(now / 420) > .1 ? 1 : .15) : 0; };
     const put = (k, x, y, dx = 0, s = 1, dz = 0) => { const a = C.SPR['rp_' + k]; if (a) L1.push([y + dz, () => { const w = a.w * T, h = a.h * T * s; g.drawImage(a.c, x * T - ox + dx, (y + 1) * T - oy - h, w, h); }]); };
+    if (L0.sewer) SW.things(L1, now, ox, oy, T);
     for (const [k, x, y] of L0.props) {
       const quest = L0.id === 'bodega' && k === 'chips', dz = ['bench', 'glass', 'bars'].includes(k) ? -.05 : 0; let dx = 0, s = 1, kk = k;
       if (quest) { kk = flag('Bcat') ? 'chips' : 'chipsBare'; dx = shake('chips', flag('Bcat') ? 0 : .035); } if (k === 'broken') dx = shake('broken', .05); if (k === 'dryer') dx = shake('d' + x, V.dryer === x ? .06 : 0); if (k === 'washer') dx = calm ? 0 : Math.sin(now / 38 + x) * .7; if (k === 'speaker' || k === 'radio') s = calm ? 1 : 1 + Math.max(0, Math.sin(now / 174)) * .035; if (k.startsWith('bleach')) s = calm ? 1 : 1 + Math.sin(now / 210 + x) * .004;
@@ -79,17 +82,18 @@ function makeRooms(C) {
     if (L0.id === 'bodega') { const a = C.SPR.rp_cat; if (a) L1.push([3.2, () => { const b = calm ? 0 : Math.sin(now / 900) * .035, h = a.h * T * (1 + b), y = 3.32 * T - oy; g.drawImage(a.c, 7.02 * T - ox, y - h, T * .95, h); if (V.pet && now - V.pet < 1500) { g.fillStyle = '#ff3d6a'; g.font = `900 ${T * .34}px Rubik,sans-serif`; g.textAlign = 'center'; g.fillText('♥', 7.5 * T - ox, y - h - (now - V.pet) / 60); } else for (let i = 0; i < 2; i++) { const t = calm ? .4 + i * .3 : (now / 2600 + i * .5) % 1; g.globalAlpha = 1 - t; g.fillStyle = '#fffaf0'; g.strokeStyle = K; g.lineWidth = 3; g.font = `400 ${T * (.2 + t * .14)}px Knewave,Rubik,sans-serif`; const X = (7.3 - t * .25) * T - ox, Y = y - h * .8 - t * T * .7; g.strokeText('Z', X, Y); g.fillText('Z', X, Y); g.globalAlpha = 1; } }]); }
     if (L0.id === 'pawn' && !S().crate) put('crate', 6, 4, calm ? 0 : Math.sin(now / 700) > .8 ? Math.sin(now / 25) * 1.5 : 0);
     const man = (spr, x, y, b) => { if (spr) g.drawImage(spr.c, x * T - ox - T * .06, (y + .94) * T - oy - T * 1.56 - b, T * 1.12, T * 1.12 * 1.55 * .9); };
-    for (const q of L0.npcs) { const n = N[q.id], x = ease(n.fx, n.x, n.t), y = ease(n.fy, n.y, n.t), mv = n.t < 1; L1.push([y + (n.sit ? .02 : 0), () => { man(C.man(n.look, n.dir, mv && n.step ? 1 : 0), x, y - (n.sit ? .12 : 0), mv ? Math.abs(Math.sin(n.t * Math.PI)) * T * .06 : Math.sin(now / 500 + n.hx * 2) * 1); const m = MARK[n.id]?.(); if (m || n.alert) mark(x, y, now, n.alert ? '#ff3d6a' : m, n.alert ? 1.5 : 1, oy, ox); }]); }
+    for (const q of L0.npcs) { const n = N[q.id], x = ease(n.fx, n.x, n.t), y = ease(n.fy, n.y, n.t), mv = n.t < 1; L1.push([y + (n.sit ? .02 : 0), () => { if (n.crit) return SW.critter(n, now, ox, oy, T); man(C.man(n.look, n.dir, mv && n.step ? 1 : 0), x, y - (n.sit ? .12 : 0), mv ? Math.abs(Math.sin(n.t * Math.PI)) * T * .06 : Math.sin(now / 500 + n.hx * 2) * 1); const m = MARK[n.id]?.(); if (m || n.alert) mark(x, y, now, n.alert ? '#ff3d6a' : m, n.alert ? 1.5 : 1, oy, ox); }]); }
     const lead = C.alive()[0], tl = R0.tail, mv = R0.t < 1; if (lead && tl && (tl.x !== R0.x || tl.y !== R0.y)) { const s = C.crit(lead), x = ease(tl.fx, tl.x, R0.t), y = ease(tl.fy, tl.y, R0.t), b = mv ? Math.abs(Math.sin(R0.t * Math.PI)) * T * .12 : Math.sin(now / 400) * 1.2; if (s) L1.push([y - .01, () => { g.fillStyle = '#2a183638'; g.beginPath(); g.ellipse((x + .5) * T - ox, (y + .92) * T - oy, T * .32, T * .1, 0, 0, 7); g.fill(); g.save(); g.translate((x + .5) * T - ox, (y + .98) * T - oy - b); if (tl.f) g.scale(-1, 1); const k = DEX[lead.id].legend ? 1.6 : 1; g.drawImage(s.c, -T * .52 * k, -T * k, T * 1.04 * k, T * 1.04 * k); g.restore(); }]); }
     L1.push([py, () => man(C.man(C.me(), R0.dir, mv && R0.t < .6 ? 1 : 0, S().crown), px, py, mv ? Math.abs(Math.sin(R0.t * Math.PI)) * T * .06 : 0)]);
     if (L0.id === 'station') { const a = C.SPR.rp_train, t = now - trainT; if (t > 3200) trainT = now + 11000 + Math.random() * 9000; else if (a && t > 0 && !calm) { const w = a.w * T; g.drawImage(a.c, W1 - ox - t / 3200 * (W1 + w), 3.95 * T - oy - a.h * T, w, a.h * T); if (t < 60 && !V.rum) { V.rum = 1; sfx.rumble(); } } else V.rum = 0; }
     L1.sort((a, b) => a[0] - b[0]); for (const [, f] of L1) f(); light(now, ox, oy, px, py, T);
     if (now - sparkle < 1500) { const k = (now - sparkle) / 1500; g.globalAlpha = 1 - k; for (let i = 0; i < 9; i++) { const a = i * .7 + (calm ? 0 : k * 2.4), r = T * (.4 + k * .9); C.glint((px + .5) * T - ox + Math.cos(a) * r, (py + .2) * T - oy + Math.sin(a) * r * .8, T * (.13 + (i % 3) * .05)); } g.globalAlpha = 1; }
-    if (L0) { const n = C.mode === 'walk' && facing(); C.label(n ? n.look ? n.act === 'bodega' ? 'Shop' : 'Talk' : n.label : 'A', !!n); }
+    if (L0) { const n = C.mode === 'walk' && facing(); C.label(n ? n.crit ? 'Uh oh' : n.look ? n.act === 'bodega' ? 'Shop' : 'Talk' : n.label : 'A', !!n); }
   }
   const mark = (x, y, now, c, k, oy, ox) => { const T = C.T, bx = (x + .5) * T - ox, by = (y - .78) * T - oy - (calm ? 0 : Math.abs(Math.sin(now / 260)) * 5); g.fillStyle = K; g.beginPath(); g.arc(bx, by, 11.5 * k, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(bx, by, 9 * k, 0, 7); g.fill(); g.fillStyle = c === '#ffcf33' ? K : '#fff'; g.beginPath(); g.roundRect(bx - 1.7 * k, by - 5.5 * k, 3.4 * k, 6.5 * k, 1.5); g.roundRect(bx - 1.7 * k, by + 2.4 * k, 3.4 * k, 3.4 * k, 1.5); g.fill(); };
   const glow = (x, y, r, c) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, c.slice(0, 7) + '00'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
   function light(now, ox, oy, px, py, T) {
+    if (L0.sewer) return SW.light(now, ox, oy, px, py, T);
     if (L0.id === 'bodega') { glow(2.5 * T - ox, 2 * T - oy, T * 2.2, '#8fe8ff3a'); /* one tired tube: it dips softly now and then, and never strobes */ const t = now % 5200; if (!calm && t < 900) { g.fillStyle = `rgba(16,24,30,${.17 * Math.sin(t / 900 * Math.PI) * (.75 + .25 * Math.sin(now / 90))})`; g.fillRect(0, 0, C.vw, C.vh); } }
     if (L0.id === 'pawn') glow(3.1 * T - ox, 1 * T - oy, T * (2.8 + (calm ? 0 : Math.sin(now / 600) * .2)), '#ff3dc044');
     if (L0.id === 'barber' || L0.id === 'rec') { const [x, y] = L0.id === 'rec' ? [1.5, 8.6] : [7.5, 4.8]; if (!calm) for (let i = 0; i < 2; i++) { const t = (now / 1700 + i * .5) % 1; g.globalAlpha = 1 - t; g.font = `900 ${T * .32}px Rubik,sans-serif`; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = K; g.fillStyle = ['#ffcf33', '#ff6fae'][i]; const X = (x + Math.sin(t * 6 + i) * .25) * T - ox, Y = (y - t * 1.1) * T - oy; g.strokeText('♪', X, Y); g.fillText('♪', X, Y); g.globalAlpha = 1; } }
@@ -111,7 +115,7 @@ function makeRooms(C) {
   /* what a yellow or red ! over somebody means: they have something going on */
   const MARK = {
     manny: () => !flag('Bcat') && '#ffcf33', leon: () => !flag('Bload') && '#ffcf33', unc1: () => S().party[0] && !S().party[0].conf && '#ffcf33', trader: () => !S().crate && '#ffcf33',
-    w0: () => !V.won.w0 && '#ff3d6a', w1: () => !V.won.w1 && '#ff3d6a', w2: () => !V.won.w2 && '#ff3d6a', cap: () => warm() === 3 && '#ffcf33', s0: () => !V.won.s0 && '#ff3d6a', s1: () => !V.won.s1 && '#ff3d6a', s2: () => !V.won.s2 && '#ff3d6a'
+    w0: () => !V.won.w0 && '#ff3d6a', w1: () => !V.won.w1 && '#ff3d6a', w2: () => !V.won.w2 && '#ff3d6a', cap: () => warm() === 3 && '#ffcf33', ...Object.fromEntries(DWELLERS.flat().map(w => ['sw' + w.id, () => !flag('SW' + w.id) && '#ff3d6a'])), s0: () => !V.won.s0 && '#ff3d6a', s1: () => !V.won.s1 && '#ff3d6a', s2: () => !V.won.s2 && '#ff3d6a'
   };
   const warm = () => ['w0', 'w1', 'w2'].filter(k => V.won[k]).length;
   const DEBATES = [
@@ -299,9 +303,11 @@ function makeRooms(C) {
   }
   /* battle backdrop when the fight starts indoors */
   function scene() {
+    if (L0.sewer) return SEWER_SCENE();
     const k = ROOMS_LOOK[L0.id], p = L0.props.map(q => q[0]).filter((q, i, a) => a.indexOf(q) === i && RART[q][1] < 3).slice(0, 3);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="300" fill="${k.wall}"/><g transform="translate(-20 96) scale(.9)">${k.wl(L0.w)}</g><rect y="0" width="400" height="60" fill="${k.far}" opacity=".45"/><rect y="272" width="400" height="16" fill="${k.trim}"/>${p.map((q, i) => `<g transform="translate(${10 + i * 140} ${292 - RART[q][1] * 52}) scale(.52)">${RART[q][2]()}</g>`).join('')}<rect y="288" width="400" height="272" fill="${k.floor}"/><rect y="288" width="400" height="14" fill="${K}" opacity=".22"/>${[0, 1, 2, 3, 4, 5, 6, 7].map(i => `<path d="M${200 + (i - 3.5) * 40} 288L${200 + (i - 3.5) * 170} 640" stroke="${K}" opacity=".13" stroke-width="5"/>`).join('')}${[312, 346, 396, 466, 550].map(y => `<path d="M0 ${y}H400" stroke="${K}" opacity=".13" stroke-width="${3 + (y - 300) / 40}"/>`).join('')}${L0.dark ? '<rect width="400" height="560" fill="#07060a" opacity=".38"/>' : ''}</svg>`;
   }
-  const hint = () => L0.id === 'bodega' && !flag('Bcat') ? 'Something is eating the chip rack. Go look.' : L0.id === 'laundry' && !flag('Bload') ? 'Open the dryer that shakes. Leon wants quarters.' : L0.id === 'rec' ? warm() === 3 ? 'Three in a row! Go see Coach Sweatpants.' : `Warm-ups beaten: ${warm()} of 3. Leaving resets it.` : L0.hint;
-  return { get on() { return !!L0; }, get id() { return L0?.id; }, enter, leave, out, frame, act, tap, street, walked, drawStreet, scene, label, done, byId, ACT, EV, R: R0, N, get V() { return V; }, place, hatch, canGo, goal: () => [L0.name, hint()], get tune() { return L0 ? L0.tune || 'walk' : 'walk'; } };
+  const hint = () => L0.sewer ? SW.hint() : L0.id === 'bodega' && !flag('Bcat') ? 'Something is eating the chip rack. Go look.' : L0.id === 'laundry' && !flag('Bload') ? 'Open the dryer that shakes. Leon wants quarters.' : L0.id === 'rec' ? warm() === 3 ? 'Three in a row! Go see Coach Sweatpants.' : `Warm-ups beaten: ${warm()} of 3. Leaving resets it.` : L0.hint;
+  const SW = makeSewer(C, { R: R0, enter, trigAt, roll, get room() { return L0; }, get V() { return V; }, shut: () => { L0 = null; $('sign').classList.remove('on'); } }); Object.assign(ACT, SW.ACTS);
+  return { SW, get on() { return !!L0; }, get id() { return L0?.id; }, enter, leave, out, frame, act, tap, street, walked, drawStreet, scene, label, done, byId, ACT, EV, R: R0, N, get V() { return V; }, place, hatch, canGo, goal: () => [L0.name, hint()], get tune() { return L0 ? L0.tune || 'walk' : 'walk'; } };
 }

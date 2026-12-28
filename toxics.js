@@ -1,0 +1,41 @@
+/* ============================================================
+   THE TOXICS: numbers 78 and 79. One of each, down in the sewers,
+   standing right out in the open. They never evolve, and each one
+   knows a move from a class it has no business knowing (odd).
+   Loads after watercrew.js. Where they stand is in sewers.js.
+   ============================================================ */
+const sloze = (x, y, w, h, c = '#a6e02a', s = '#4f7a0c') => B(`M${x} ${y}h${w}v${h * .4}q${-w * .06} ${h * .5} ${-w * .13} 0q${-w * .06} ${-h * .1} ${-w * .12} 0v${h * .4}q${-w * .08} ${h * .34} ${-w * .16} 0v${-h * .3}q${-w * .07} ${-h * .12} ${-w * .14} 0v${h * .1}q${-w * .07} ${h * .5} ${-w * .15} 0v${-h * .2}q${-w * .06} ${-h * .1} ${-w * .12} 0q${-w * .08} ${h * .5} ${-w * .18} 0Z`, c, s, '', 2.8);
+const slop = (y = 112, w = 64, x = 60) => B(`M${x - w} ${y}q6 -13 ${w * .4} -9q${w * .3} -9 ${w * .62} -2q${w * .3} -8 ${w * .56} 1q${w * .32} -4 ${w * .42} 10q-8 12 -${w} 11q-${w * .9} 1 -${w} -11Z`, '#8fd020', '#46700a', dots([[x - w * .5, y + 1, 3], [x + w * .4, y - 1, 4], [x + w * .1, y + 5, 2.4]], '#dcff7a'));
+const TOXICS = [
+{ id: 78, name: 'Royal Flush', title: 'He Came Back', fruit: 'Goldfish somebody flushed in 2006', type: 'Drip', alt: 'Grimy', base: [112, 98, 112, 72], rate: .075, glow: '#b8f031', lv: 50, sig: { n: 'Courtesy Flush', p: 98, fx: 'sick', ch: 60 }, odd: { n: 'Swirly', t: 'Trippin', p: 80, a: 95, fx: 'green', ch: 40 },
+  dex: 'You were seven. You said a few nice words and pulled the handle. He has been down here eating batteries ever since, and he remembers your voice.',
+  art: () => slop(116, 74) +
+    /* tail, up over the tank */ B('M88 34C104 8 132 -10 142 -2C136 12 138 22 150 30C142 42 118 48 96 52Z', '#ff8a1e', '#b04a06', L('M100 38L134 8M102 44L142 28', 2.8, '#b04a06') + dots([[120, 20, 4], [130, 32, 3]], '#c4ec3a')) +
+    /* the throne: tank, bowl, seat */ B(bx(66, 20, 50, 48, 6), '#f4f0fa', '#b4a8c8', F(bx(66, 20, 50, 9, 4), '#fff') + F(bx(104, 24, 10, 44, 3), '#cfc4e0'), 3.6) + B(bx(62, 14, 58, 11, 4), '#fffdff', '#c0b4d4', '', 3.4) + LL('M108 34L122 34L124 42', 4, '#d9a510') +
+    B('M4 70H112C112 92 98 100 86 103L90 118H28L32 103C16 100 4 92 4 70Z', '#f4f0fa', '#b0a4c6', F('M84 72h20c0 18-10 24-22 28h-14c10-6 16-14 16-28Z', '#cfc4e0') + F(el(24, 82, 6, 8), '#fff') + L('M40 104H78', 2.4, '#b0a4c6'), 3.8) +
+    /* the fish */ B('M20 66C6 40 18 2 54 -2C92 -4 108 28 98 66Z', '#ff9a2a', '#c4560a', F('M14 58C30 50 78 50 104 58V72H14Z', '#ffd06a', .9) + [[70, 12], [82, 24], [88, 40], [76, 30], [66, 24]].map(([x, y]) => L(`M${x - 6} ${y}q6 7 12 0`, 2.4, '#c4560a')).join('') + dots([[30, 12, 6], [44, 4, 3.4], [92, 52, 4]], '#c4ec3a'), 3.8) +
+    B('M78 50C96 44 116 52 120 66C108 72 92 70 80 62Z', '#ff8a1e', '#b04a06', L('M88 56L112 62M88 60L104 67', 2.4, '#b04a06')) + B('M22 52C6 46 -10 54 -14 66C-4 72 12 70 24 62Z', '#ff8a1e', '#b04a06', L('M14 56L-6 62M14 61L0 67', 2.4, '#b04a06')) +
+    B(bx(0, 62, 118, 13, 6), '#fffdff', '#c0b4d4', '', 3.6) + sloze(8, 68, 100, 20) +
+    /* three eyes, two of them agree */ wired(34, 28, 14, -3, 2) + wired(66, 26, 15, 3, -1) + at0(50, 6, 1, wye(0, 0, 8.5, 0)) + lid(34, 28, 14.4, '#e07a16', -.35) + bag(34, 45, 10) + bag(66, 45, 11) + L('M18 12L42 18M84 8L58 14', 4.4) +
+    /* teeth */ B('M26 52C38 46 64 46 78 52C74 66 32 66 26 52Z', '#4a1020', '#2a0610', '') + [32, 41, 50, 59, 68].map((x, i) => fang(x, 50, i % 2 ? 7 : 9, 3.8)).join('') + F(bx(47.5, 50, 5, 7, 1), '#ffcf33') +
+    /* crown */ R(B('M26 -4L20 -36L38 -22L52 -46L66 -22L86 -36L80 -4Q53 -12 26 -4Z', '#ffcf33', '#b07a08', F('M27 -10Q53 -18 79 -10V-4Q53 -12 27 -4Z', '#fff0a0') + dots([[53, -20, 5]], '#e0302a') + dots([[33, -15, 3.4], [73, -15, 3.4]], '#5ad8ff'), 3.6) + dots([[20, -38, 4.4], [52, -49, 5], [86, -38, 4.4]], '#c4ec3a'), -9, 52, -10) +
+    /* the plunger */ R(LL('M-14 96V26', 5, '#c98d4c') + B('M-30 26C-30 6 2 6 2 26Z', '#e0452f', '#96180f', hi(-20, 18, 3, 5, 20), 3.2) + B(bx(-34, 23, 40, 7, 3), '#c4301c', '#7a140a', '', 2.8), -8, -14, 60) + mitt(-9, 66, 80) + bubble(128, 86, 5) + bubble(136, 70, 3.4) + bubble(-4, 100, 4) },
+{ id: 79, name: 'Hazmatt', title: 'He Was Sent To Clean It', fruit: 'Whatever is in the suit now', type: 'Grimy', alt: 'Stoned', base: [98, 116, 92, 86], rate: .07, glow: '#7aff4a', lv: 52, sig: { n: 'Spill On Aisle Me', p: 100, fx: 'def-', ch: 60 }, odd: { n: 'Core Meltdown', t: 'Geeked', p: 84, a: 95, fx: 'burn', ch: 40 },
+  dex: 'Matt went down in 2014 to clean one spill. The suit came back up. The suit still clocks in every Monday. Nobody has the heart to stop paying it.',
+  art: () => slop(117, 72) +
+    /* the barrel he drags */ R(B(bx(88, 52, 44, 60, 5), '#5a6270', '#333a46', F(bx(88, 60, 44, 6, 1), '#7c8696') + F(bx(88, 98, 44, 6, 1), '#7c8696') + F(bx(94, 70, 32, 24, 2), '#ffcf33') + TX(110, 81, 9, 'OH', K) + TX(110, 91, 9, 'NO', K), 3.4) + sloze(86, 48, 48, 18), 9, 110, 90) +
+    /* legs */ B('M34 82H88L92 112H66L61 98L56 112H28Z', '#ffd02a', '#b8860a', L('M61 84V98', 3, '#b8860a'), 3.6) + B(bx(20, 106, 38, 13, 6), '#2f3a2a', '#171f14') + B(bx(64, 106, 38, 13, 6), '#2f3a2a', '#171f14') +
+    /* the suit, ripped open */ B('M26 40C38 30 84 30 96 40C104 58 100 78 92 92H30C20 76 18 58 26 40Z', '#ffdc3a', '#c4920c', F('M80 36C98 40 100 70 88 92H76C84 72 86 54 80 36Z', '#c4920c', .55) + L('M61 34V52', 2.8, '#c4920c'), 3.8) +
+    B('M42 58L50 52L58 58L66 50L76 58L72 70L80 78L68 80L62 88L54 80L40 82L46 70Z', '#7fe02a', '#3f7a0a', dots([[52, 64, 3.4], [66, 70, 4.4], [58, 76, 2.4]], '#dcff7a'), 3.2) + sloze(48, 78, 26, 18) +
+    B(bx(26, 44, 24, 13, 2), '#fffaf0', '#cbbfd6', TX(38, 53.6, 7.6, 'MATT', K), 2.6) + R(B(bx(78, 44, 13, 17, 2), '#3a3448', '#1f1a2a', F(bx(80, 46, 9, 6, 1), '#ff5a3a') + L('M81 56h7', 2, '#fff'), 2.4), 8, 84, 52) +
+    /* arm with a mop, arm made of him */ LL('M92 46C110 48 118 58 112 72', 13, '#ffdc3a') + B(el(111, 76, 9.5, 9), '#2f8a5a', '#175030') + B('M30 44C10 40 -10 44 -14 26C-18 12 -30 10 -28 -2C-20 -4 -18 2 -14 6C-14 -4 -10 -12 -4 -8C-2 -2 -4 4 -2 10C2 4 8 0 12 6C10 18 6 24 18 28C28 30 36 34 36 42Z', '#8fe838', '#4a8a10', dots([[-6, 20, 3.4], [10, 34, 4], [-20, 4, 2.4]], '#dcff7a') + sloze(-6, 38, 26, 14), 3.4) + B('M16 24C26 22 38 30 40 40C36 50 24 52 16 46C20 40 14 32 16 24Z', '#ffdc3a', '#c4920c', '', 3.2) +
+    /* the hood */ B('M24 30C10 -8 28 -44 62 -44C98 -44 112 -6 98 30C88 42 36 42 24 30Z', '#ffdc3a', '#c4920c', F('M84 -34C104 -18 106 14 96 32H84C94 12 94 -14 84 -34Z', '#c4920c', .6) + hi(36, -26, 9, 4, -40), 3.8) + B('M30 18C22 -14 38 -30 61 -30C86 -30 100 -14 92 18C84 30 38 30 30 18Z', '#17301a', '#0a180c', F('M26 6C40 -4 50 8 62 0C76 -6 84 6 98 0V34H26Z', '#7fe02a') + F('M26 6C40 -4 50 8 62 0C76 -6 84 6 98 0V5C84 11 76 0 62 6C50 13 40 2 26 11Z', '#dcff7a'), 3.8) +
+    /* what looks back at you */ wired(46, 2, 12.5, -2, -2) + wired(76, -1, 13.5, 3, 2) + B('M42 16C52 12 72 12 82 15C78 27 48 27 42 16Z', '#2a4a08', '#142804', '', 2.6) + fang(49, 15, 5, 2.6) + fang(61, 14.5, 7, 3) + fang(74, 15, 5, 2.6) + F('M36 -12C42 -24 54 -27 62 -26L46 0Z', '#fff', .26) +
+    /* filters, and one is loose */ B(el(26, 30, 10, 9), '#4a4458', '#2a2436', F(el(26, 30, 5.5, 5), '#8a84a0')) + R(B(el(100, 32, 10, 9), '#4a4458', '#2a2436', F(el(100, 32, 5.5, 5), '#8a84a0')), 12, 100, 32) + L('M94 24L104 14M90 -34L104 -46M98 -24L114 -30', 3) +
+    `<g transform="translate(61 -36)"><circle r="9" fill="#1c1030"/>${[0, 120, 240].map(a => `<path d="M0 0L-4 -8A9 9 0 0 1 4 -8Z" fill="#ffdc3a" transform="rotate(${a})"/>`).join('')}<circle r="2.4" fill="#ffdc3a"/></g>` + bubble(8, 92, 4) + bubble(134, 40, 4) + bubble(126, 28, 3) }
+];
+{ const i = ROSTER.findIndex(c => c.legend); ROSTER.splice(i < 0 ? ROSTER.length : i, 0, ...TOXICS); }
+for (const c of TOXICS) { c.toxic = 1; DEX[c.id] = c; MOVES['sig' + c.id] = { t: c.type, a: 100, ch: 100, sig: 1, ...c.sig }; MOVES['odd' + c.id] = { ch: 100, ...c.odd }; }
+Object.assign(ANIM, { sig78: { a: 'wave', small: ['water', 'slime'], tint: '#a6e02a' }, odd78: { a: 'tornado', small: ['water', 'spiral'] }, sig79: { a: 'quake', small: ['slime', 'trash'] }, odd79: { a: 'blast', small: ['bolt', 'slime'], tint: '#7aff4a' } });
+/* framing, measured from the finished art */
+DEX[78].vb = [-43, -66, 197.5]; DEX[79].vb = [-36, -51, 183.5];

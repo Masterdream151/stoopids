@@ -77,30 +77,30 @@ const TRAINERS = {
     { n: 'Frisbee Phil', look: 'kid', team: [[7, 7], [15, 7]], hi: 'We lost the frisbee in 2011. We just stayed.', bye: 'Still no frisbee.' },
     { n: 'Snack Lady Pam', look: 'glam', team: [[33, 7], [33, 8]], hi: 'I sell chips. I sell water. I sell pain.', bye: 'Two dollars, please.' } ],
   rows: [
-    { n: 'Package Thief Pete', look: 'hood', team: [[4, 9], [49, 9]], hi: 'I was HOLDING that box for a neighbor.', bye: 'It was just socks anyway.' },
-    { n: 'Nosy Neighbor Nadine', look: 'granny', team: [[37, 10], [19, 10]], hi: 'I saw what you did last Tuesday.', bye: 'I will be watching from the blinds.' },
-    { n: 'Podcast Kyle', look: 'suit', team: [[7, 11], [27, 11]], hi: 'You should come on my show. It has four listeners.', bye: 'Three listeners.' },
-    { n: 'Cousin Ricky', look: 'kid', team: [[33, 11], [40, 11], [13, 12]], hi: 'We are cousins. Trust me. Let me hold ten bread.', bye: 'I will tell your aunt.' } ],
+    { n: 'Package Thief Pete', look: 'hood', team: [[4, 13], [6, 13]], hi: 'I was HOLDING that box for a neighbor.', bye: 'It was just socks anyway.' },
+    { n: 'Nosy Neighbor Nadine', look: 'granny', team: [[9, 13], [5, 13]], hi: 'I saw what you did last Tuesday.', bye: 'I will be watching from the blinds.' },
+    { n: 'Podcast Kyle', look: 'suit', team: [[7, 13], [8, 13]], hi: 'You should come on my show. It has four listeners.', bye: 'Three listeners.' },
+    { n: 'Cousin Ricky', look: 'kid', team: [[55, 13], [4, 13]], hi: 'We are cousins. Trust me. Let me hold ten bread.', bye: 'I will tell your aunt.' } ],
   market: [
-    { n: 'Sunglasses Sal', look: 'suit', team: [[36, 14], [35, 14]], hi: 'These are real. The spelling is just European.', bye: 'No refunds.' },
-    { n: 'Extension Cord Earl', look: 'scoot', team: [[11, 15], [16, 16]], hi: 'This toaster works. Do not plug it in, but it works.', bye: 'As is means as is.' },
-    { n: 'Empanada Queen Rosa', look: 'chef', team: [[32, 16], [3, 15], [53, 16]], hi: 'You pay first, THEN you taste.', bye: 'Take one for the road. You look thin.' },
-    { n: 'Mixtape Marvin', look: 'hood', team: [[7, 17], [27, 17]], hi: 'Got a minute? It is only 74 minutes long.', bye: 'Track nine is about this moment.' } ],
+    { n: 'Sunglasses Sal', look: 'suit', team: [[36, 18], [35, 18]], hi: 'These are real. The spelling is just European.', bye: 'No refunds.' },
+    { n: 'Extension Cord Earl', look: 'scoot', team: [[52, 18], [36, 18]], hi: 'This toaster works. Do not plug it in, but it works.', bye: 'As is means as is.' },
+    { n: 'Empanada Queen Rosa', look: 'chef', team: [[35, 18], [61, 18], [52, 18]], hi: 'You pay first, THEN you taste.', bye: 'Take one for the road. You look thin.' },
+    { n: 'Mixtape Marvin', look: 'hood', team: [[49, 18], [34, 18]], hi: 'Got a minute? It is only 74 minutes long.', bye: 'Track nine is about this moment.' } ],
   courts: [
-    { n: 'Ankle Breaker Bo', look: 'kid', team: [[2, 20], [20, 20]], hi: 'I have not passed the ball since middle school.', bye: 'That was a foul. Everything is a foul.' },
-    { n: 'Ref With No Whistle', look: 'scoot', team: [[9, 21], [55, 21]], hi: 'I see everything. I call nothing.', bye: 'No call. Play on.' },
-    { n: 'Sideline Shaun', look: 'suit', team: [[8, 22], [35, 22]], hi: 'I got money on this. I got money on everything.', bye: 'I had you losing by nine.' },
-    { n: 'Water Boy Wes', look: 'hood', team: [[28, 22], [48, 23]], hi: 'This is not water.', bye: 'Told you it was not water.' } ],
+    { n: 'Ankle Breaker Bo', look: 'kid', team: [[63, 24], [48, 24]], hi: 'I have not passed the ball since middle school.', bye: 'That was a foul. Everything is a foul.' },
+    { n: 'Ref With No Whistle', look: 'scoot', team: [[30, 24], [57, 24]], hi: 'I see everything. I call nothing.', bye: 'No call. Play on.' },
+    { n: 'Sideline Shaun', look: 'suit', team: [[29, 24], [48, 24]], hi: 'I got money on this. I got money on everything.', bye: 'I had you losing by nine.' },
+    { n: 'Water Boy Wes', look: 'hood', team: [[28, 24], [48, 24]], hi: 'This is not water.', bye: 'Told you it was not water.' } ],
   warehouse: [
-    { n: 'Glow Stick Greg', look: 'glam', team: [[22, 26], [23, 26]], hi: 'What day is it? Do not tell me.', bye: 'Is it still Saturday?' },
-    { n: 'Bouncer Big Tiny', look: 'suit', team: [[34, 27], [39, 27]], hi: 'You are not on the list. There is no list.', bye: 'Fine. Go in. Wipe your feet.' },
-    { n: 'Lost Raver Luna', look: 'glam', team: [[25, 28], [47, 27], [22, 28]], hi: 'Have you seen my friends? Have you seen my shoes?', bye: 'Oh. I AM my friends.' },
-    { n: 'Warehouse Guy', look: 'scoot', team: [[9, 28], [12, 29]], hi: 'I just work here. In the daytime. I have been trying to leave.', bye: 'My shift ended in April.' } ],
+    { n: 'Glow Stick Greg', look: 'glam', team: [[22, 29], [23, 29]], hi: 'What day is it? Do not tell me.', bye: 'Is it still Saturday?' },
+    { n: 'Bouncer Big Tiny', look: 'suit', team: [[25, 29], [26, 29]], hi: 'You are not on the list. There is no list.', bye: 'Fine. Go in. Wipe your feet.' },
+    { n: 'Lost Raver Luna', look: 'glam', team: [[60, 29], [47, 29], [22, 29]], hi: 'Have you seen my friends? Have you seen my shoes?', bye: 'Oh. I AM my friends.' },
+    { n: 'Warehouse Guy', look: 'scoot', team: [[27, 29], [24, 29]], hi: 'I just work here. In the daytime. I have been trying to leave.', bye: 'My shift ended in April.' } ],
   towers: [
-    { n: 'Intern Brayden', look: 'suit', team: [[8, 31], [10, 31]], hi: 'I get paid in experience. Here comes some.', bye: 'This is going on my resume.' },
-    { n: 'Crypto Kyle', look: 'suit', team: [[10, 32], [52, 32], [34, 32]], hi: 'It is not a loss until you sell.', bye: 'I have sold.' },
-    { n: 'Doorman Dennis', look: 'bossE', team: [[30, 33], [31, 33], [50, 33]], hi: 'Twenty years on this door. Nobody has ever said good morning.', bye: 'Good morning. See how easy that was?' },
-    { n: 'Dog Walker Deja', look: 'kid', team: [[18, 32], [27, 33], [4, 33]], hi: 'I have eleven dogs and two hands.', bye: 'Ten dogs. TEN dogs. Where is Biscuit?' } ],
+    { n: 'Intern Brayden', look: 'suit', team: [[40, 37], [37, 37]], hi: 'I get paid in experience. Here comes some.', bye: 'This is going on my resume.' },
+    { n: 'Crypto Kyle', look: 'suit', team: [[51, 37], [59, 37], [38, 37]], hi: 'It is not a loss until you sell.', bye: 'I have sold.' },
+    { n: 'Doorman Dennis', look: 'bossE', team: [[37, 37], [39, 37], [38, 37]], hi: 'Twenty years on this door. Nobody has ever said good morning.', bye: 'Good morning. See how easy that was?' },
+    { n: 'Dog Walker Deja', look: 'kid', team: [[40, 37], [59, 37], [51, 37]], hi: 'I have eleven dogs and two hands.', bye: 'Ten dogs. TEN dogs. Where is Biscuit?' } ],
   freezer: [
     { n: 'Forklift Fran', look: 'scoot', team: [[28, 23], [26, 24]], hi: 'I am certified. That is all you need to know.', bye: 'Beep. Beep. Beep.' },
     { n: 'Ice Cream Ivan', look: 'chef', team: [[33, 25], [35, 25]], hi: 'The machine is broken. The machine is always broken.', bye: 'Okay, it works. We just hate cleaning it.' },
@@ -119,12 +119,14 @@ const TRAINERS = {
   stoop: []
 };
 
+/* Block Bosses. Each one runs a single type, and so does everybody you fight on their block (TRAINERS above).
+   Levels are set, never scaled, and match the area the chain opens (next): the block is at its lowest level, and the boss climbs from there. */
 const JUDGES = {
-  rows: { n: 'Big Stoop', look: 'bossA', ribbon: 'Stoop Chain', c: '#e0452f', team: [[4, 10], [7, 11], [2, 12]], hi: 'You see these steps? Eleven years I have been on these steps. I run Street class and I do not get up for anybody.', bye: 'I almost stood up. Almost. Take the Stoop Chain. It opens the Flea Market, east of Main Block.' },
-  market: { n: 'Lil Receipt', look: 'bossB', ribbon: 'Receipt Chain', c: '#d9a510', team: [[36, 18], [35, 19], [34, 21]], hi: 'You owe me four bread from second grade. I have it in WRITING. I run Drip, so Street and Grimy make me itch.', bye: 'I am writing this down. The Receipt Chain opens The Courts, north of Brownstone Row. Cold Storage too, if you own a coat.' },
-  courts: { n: 'Unc', look: 'bossC', ribbon: 'Almost Pro Chain', c: '#8a5fd6', team: [[28, 25], [29, 26], [31, 27]], hi: 'If it was not for my knee, I would be on TV right now. I run Faded. Geeked and Munchies types make my knee act up.', bye: 'It was the knee. The Almost Pro Chain opens Warehouse Row, north of the Flea Market.' },
-  warehouse: { n: 'DJ Noise Complaint', look: 'bossD', ribbon: 'Bass Chain', c: '#e0409a', team: [[23, 28], [22, 29], [25, 29], [27, 31]], hi: 'The cops know my name, my address and my set list. I run Trippin. Faded types kill the vibe, and Drip out-shines my lights.', bye: 'That was the drop. The Bass Chain opens Landlord Towers, north of Main Block. The Junkyard too.' },
-  towers: { n: 'The Landlord', look: 'bossE', ribbon: 'Master Keychain', c: '#6a7090', team: [[37, 34], [39, 35], [49, 35], [10, 35], [20, 36], [34, 38]], hi: 'The heat is a "you" problem. The leak is a "you" problem. I am about to be a "you" problem. I have one of everything, and I raised its rent.', bye: 'Fine. I will fix the heat. In spring. The Master Keychain opens the Midnight Rooftops and the Old Subway under them. And watch yourself. Five legends live in my buildings, and none of them pay rent.' }
+  rows: { n: 'Big Stoop', type: 'Street', next: 'market', look: 'bossA', ribbon: 'Stoop Chain', c: '#e0452f', team: [[4, 13], [7, 13], [2, 14]], hi: 'You see these steps? Eleven years I have been on these steps. I run Street class and I do not get up for anybody.', bye: 'I almost stood up. Almost. Take the Stoop Chain. It opens the Flea Market, east of Main Block.' },
+  market: { n: 'Lil Receipt', type: 'Drip', next: 'courts', look: 'bossB', ribbon: 'Receipt Chain', c: '#d9a510', team: [[36, 19], [35, 21], [34, 23]], hi: 'You owe me four bread from second grade. I have it in WRITING. I run Drip, so Street and Grimy make me itch.', bye: 'I am writing this down. The Receipt Chain opens The Courts, north of Brownstone Row. Cold Storage too, if you own a coat.' },
+  courts: { n: 'Unc', type: 'Faded', next: 'warehouse', look: 'bossC', ribbon: 'Almost Pro Chain', c: '#8a5fd6', team: [[28, 25], [29, 27], [31, 29]], hi: 'If it was not for my knee, I would be on TV right now. I run Faded. Geeked and Munchies types make my knee act up.', bye: 'It was the knee. The Almost Pro Chain opens Warehouse Row, north of the Flea Market.' },
+  warehouse: { n: 'DJ Noise Complaint', type: 'Trippin', next: 'towers', look: 'bossD', ribbon: 'Bass Chain', c: '#e0409a', team: [[23, 30], [22, 31], [25, 32], [27, 34]], hi: 'The cops know my name, my address and my set list. I run Trippin. Faded types kill the vibe, and Drip out-shines my lights.', bye: 'That was the drop. The Bass Chain opens Landlord Towers, north of Main Block. The Junkyard too.' },
+  towers: { n: 'The Landlord', type: 'Grimy', next: 'rooftops', look: 'bossE', ribbon: 'Master Keychain', c: '#6a7090', team: [[59, 37], [37, 37], [40, 37], [39, 37], [51, 38], [38, 39]], hi: 'The heat is a "you" problem. The leak is a "you" problem. I am about to be a "you" problem. I run Grimy. Roaches, rats, leaks, one dumpster fire. They all pay on time.', bye: 'Fine. I will fix the heat. In spring. The Master Keychain opens the Midnight Rooftops and the Old Subway under them. And watch yourself. Five legends live in my buildings, and none of them pay rent.' }
 };
 const RIBBON_ORDER = ['rows', 'market', 'courts', 'warehouse', 'towers'];
 
