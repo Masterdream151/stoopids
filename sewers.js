@@ -157,7 +157,7 @@ function makeSewer(C, X) {
       await say(id === 78 ? 'Royal Flush' : 'Hazmatt', id === 78 ? ['YOU. I know that voice. "Bye bye, Goldie." You said that. TO ME.', 'You flushed a pet. The city raised a KING.'] : ['*wet breathing* ...Hey. Is it Monday?', 'I am supposed to clean this up. I think I AM this. Do you have a mop?']);
       if (await say('', [`${d.name} is level ${d.lv}. Your strongest is level ${C.topLv()}. There is only one of these. Start something?`], ['Start something', 'Back away slowly']) !== 0) return;
       const r = await C.battle({ foes: [C.make(id, d.lv)], toxic: 1, hi: id === 78 ? 'Royal Flush climbed up on the seat!' : 'Hazmatt stopped mopping!' });
-      if (r === 'caught') { S().beat['X' + id] = 1; const cr = C.rep(700); toast(`${d.name} is yours. There is no other. +${C.big(cr)} street cred.`, 3600); }
+      if (r === 'caught') { S().beat['X' + id] = 1; const cr = C.rep(350); toast(`${d.name} is yours. There is no other. +${C.big(cr)} street cred.`, 3600); }
       else if (r !== 'lose') { X.V.melted = 1; await say('', [r === 'win' ? `${d.name} melted into the floor. You can hear it putting itself back together.` : `${d.name} slid down a drain.`, 'It will be back here next time you come down.']); } C.save(true);
     }
   };
