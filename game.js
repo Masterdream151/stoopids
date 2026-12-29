@@ -209,7 +209,8 @@ const gameLine = s => { const m = s.party.slice().sort((a, b) => b.lv - a.lv)[0]
 /* two different games: never pick for the player. Resolves 'here', 'account' or undefined */
 const whichGame = s => sheet('Which game?', `<p>There is a game on this device and a different one on your account. Pick the one to keep. The other one gets replaced.</p><div class="which"><button data-w="here"><i>On this device</i>${gameLine(S)}</button><button data-w="account"><i>On your account</i>${gameLine(s)}</button></div>`, (b, done) => b.querySelectorAll('[data-w]').forEach(x => x.onclick = () => { sfx.tap(); done(x.dataset.w); }), 'Decide later');
 const putBack = s => { adopt(s); newer = null; agree(s.at); lastBody = body(); dirty = false; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (mode !== 'title') { closeMenu(); go(S.x, S.y, S.dir); P.zone = null; goal(); } };
-async function settle(s) { const w = await whichGame(s); if (w === 'account') { lastSeen = s.at; putBack(s); acctOn(); toast('Loaded the game from your account.'); } else if (w === 'here') { lastSeen = s.at; newer = null; acctOn(); save(true); toast('This device\'s game is now on your account.'); } else newer = s; }
+async function settle(s) {
+  let w; do { w = await whichGame(s); } while (w && !await askBox({ h: `Keep the game ${w === 'here' ? 'on this device' : 'on your account'}?`, p: 'The other one gets erased and you will not be able to retrieve it.', x: 'Erases: ' + brief(w === 'here' ? s : S), yes: 'Yes, keep that one', no: 'No, go back' })); if (w === 'account') { lastSeen = s.at; putBack(s); acctOn(); toast('Loaded the game from your account.'); } else if (w === 'here') { lastSeen = s.at; newer = null; acctOn(); save(true); toast('This device\'s game is now on your account.'); } else newer = s; }
 /* back on a phone that was left open: if nothing changed here since it last saved, quietly catch up with the other one */
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !self.ACCOUNT?.in || !cloudReady || newer || dirty || writing || S.at !== synced) return; const was = S.at;
@@ -227,11 +228,11 @@ const logins = () => !!(self.ACCOUNT || self.ACCOUNT_SOON);
 async function account() {
   if (!self.ACCOUNT) { await sheet('Log in', '<p>Accounts are not open yet. They are coming soon.</p><p class="note" style="margin-top:8px">You can play as a guest right now. Your game saves on this device, and Save game gives you a copy you can move anywhere.</p>', 0, 'Got it'); return; }
   if (ACCOUNT.in) return sheet('Your account', `<p>Logged in as <b id="aE"></b></p><p class="note" style="margin-top:6px">Your game saves to this account by itself. Log in with the same email on another phone or computer to keep playing there.${ACCOUNT.shared ? ` It works in ${ACCOUNT.shared} too.` : ''}</p><div class="btns"><button id="aO">Log out</button></div><h3 class="sec">Delete account</h3><p>This erases your login, the game saved on it and your spot on the RANKINGS. The game on this device stays here.${ACCOUNT.shared ? ` This is the same login you use for ${ACCOUNT.shared}, so it deletes that account and its save too.` : ''}</p><div class="btns"><button id="aD">Delete my account</button></div><p id="aN" role="status" style="margin-top:10px"></p>`, (b, done) => {
-    b.querySelector('#aE').textContent = ACCOUNT.email; const n = b.querySelector('#aN'); let sure = 0;
+    b.querySelector('#aE').textContent = ACCOUNT.email; const n = b.querySelector('#aN');
     b.querySelector('#aO').onclick = async e => { const x = e.currentTarget; x.disabled = true; n.textContent = 'Saving your game first...'; let ok = !S.party.length; if (!ok && cloudReady && !newer) try { pack(); await ACCOUNT.write({ json: JSON.stringify(S), at: S.at }); ok = true; } catch (e) {}
       /* only clear this device when the account really has the game */
       ACCOUNT.logout(); acctOff(); agree(0); if (ok) { setAlias(''); S = Object.assign(fresh(), { mute: S.mute, music: S.music, buzz: S.buzz }); dirty = false; try { localStorage.removeItem(KEY); } catch (e) {} } done(ok ? 'out' : 'kept'); toast(ok ? 'Logged out. Your game is safe on your account.' : 'Logged out. Your last few minutes are only on this device, so it is still here.', 4500); };
-    b.querySelector('#aD').onclick = async e => { const x = e.currentTarget; if (!sure) { sure = 1; x.textContent = 'Tap again to delete for good'; x.className = 'tom'; return; } x.disabled = true; try { await ACCOUNT.remove(); setAlias(''); acctOff(); done('gone'); toast('Your account is deleted.', 3000); } catch (e) { x.disabled = false; n.textContent = e.message; } };
+    b.querySelector('#aD').onclick = async e => { const x = e.currentTarget; if (!await askBox({ h: 'Are you sure you want to delete your account?', p: 'It erases your login, the game saved on it and your spot on the RANKINGS.', yes: 'Yes, delete it', no: 'No, keep my account' }) || !await askBox({ h: 'Are you absolutely sure you want to delete your account?', p: 'This is permanent and you will not be able to retrieve your account or the game saved on it.', yes: 'Yes, delete it', no: 'No, keep my account', last: true })) return; x.disabled = true; try { await ACCOUNT.remove(); setAlias(''); acctOff(); done('gone'); toast('Your account is deleted.', 3000); } catch (e) { x.disabled = false; n.textContent = e.message; } };
   });
   let join = false; const r = await sheet('Save with an account', `<p id="aT"></p><form id="aF" novalidate><label for="aM">Email</label><input id="aM" class="nick acct" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200"><label for="aP">Password</label><input id="aP" class="nick acct" type="password" name="password" maxlength="200"><p id="aN" role="status"></p><div class="btns"><button id="aG" class="sun" type="submit"></button></div></form><div class="btns"><button id="aS" type="button"></button><button id="aR" type="button">Forgot password</button></div><p class="note" style="margin-top:14px">Your email is only used to log in and to reset your password. You can also keep using Save game and Load game with no account.</p>`, (b, done) => {
     const q = i => b.querySelector(i), n = q('#aN'), draw = () => { q('#aT').textContent = join ? 'Make a free account and your game follows you to any phone or computer.' : 'Log in and pick up right where you left off.'; q('#aG').textContent = join ? 'Make my account' : 'Log in'; q('#aS').textContent = join ? 'I have an account' : 'Make an account'; q('#aP').autocomplete = join ? 'new-password' : 'current-password'; q('#aR').hidden = join; n.textContent = ''; }; draw();
@@ -298,7 +299,7 @@ async function copyCode() {
 }
 /* resolves true when a game was loaded */
 const loadCode = () => sheet('Load game', `<p>Paste the saved game you copied when you last played.</p><textarea id="cd" class="code" aria-label="Paste your saved game" placeholder="STOOPIDS1=" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><div class="btns"><button id="cL" class="sun">Load game</button></div><p id="cN" style="margin-top:10px" role="status">${S.party.length ? 'This replaces the game you have here now.' : ''}</p>`, (b, close) => {
-  const t = b.querySelector('#cd'), n = b.querySelector('#cN'); b.querySelector('#cL').onclick = async () => { const s = await readCode(t.value); if (!s) { n.textContent = t.value.trim() ? 'That saved game is not complete. Copy all of it, from STOOPIDS to the last = sign.' : 'Paste your saved game in the box first.'; sfx.miss(); return; } newer = null; adopt(s); sfx.catch(); save(true); close(true); };
+  const t = b.querySelector('#cd'), n = b.querySelector('#cN'); b.querySelector('#cL').onclick = async () => { const s = await readCode(t.value); if (!s) { n.textContent = t.value.trim() ? 'That saved game is not complete. Copy all of it, from STOOPIDS to the last = sign.' : 'Paste your saved game in the box first.'; sfx.miss(); return; } if (S.party.length && !await askBox({ h: 'Replace the game you have now?', p: 'Your game here gets erased and you will not be able to retrieve it.', x: brief(S), yes: 'Yes, load the other one' })) return; newer = null; adopt(s); sfx.catch(); save(true); close(true); };
 });
 setInterval(() => { if (dirty) push(); if (S.party.length) rankMe(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.party.length && mode !== 'title') { save(true); rankMe(true); } });
@@ -365,6 +366,25 @@ const flash = async (c = '#2a1836', ms = 260) => { const f = $('flash'); f.style
 
 /* sub-screen that slides over everything; resolves when it closes */
 let sheetDone = null;
+/* the pop-up that asks before anything gets erased. It sits on top of everything, and anything but a clear yes means no:
+   Back, Escape and tapping outside the box all keep the game. The last one swaps the buttons around and makes you wait,
+   so tapping twice by accident can never get through both */
+let asking = false;
+function askBox({ h, p = '', x = '', yes, no = 'No, keep my game', last = false }) {
+  if (asking) return Promise.resolve(false); asking = true;
+  return new Promise(res => {
+    const B = $('ask'), Y = $('askY'), N = $('askN'), was = document.activeElement; let left = last ? 3 : 0, t = 0;
+    $('askH').textContent = h; $('askP').textContent = p; $('askP').hidden = !p; $('askX').textContent = x; $('askX').hidden = !x; N.textContent = no; B.classList.toggle('last', last);
+    const show = () => { Y.textContent = left ? `${yes} (${left})` : yes; Y.disabled = left > 0; }, end = v => { if (!asking) return; asking = false; clearInterval(t); removeEventListener('keydown', key, true); B.hidden = true; try { was?.focus?.({ preventScroll: true }); } catch (e) {} res(v); };
+    const key = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); end(false); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === N && !Y.disabled ? Y : N).focus(); } else if (![' ', 'Enter'].includes(e.key)) e.preventDefault(); };
+    show(); if (left) t = setInterval(() => { left--; show(); if (!left) clearInterval(t); }, 1000);
+    Y.onclick = () => { sfx.tap(); end(true); }; N.onclick = () => { sfx.tap(); end(false); }; B.onclick = e => { if (e.target === B) end(false); };
+    addEventListener('keydown', key, true); B.hidden = false; N.focus({ preventScroll: true }); sfx.miss();
+  });
+}
+/* one line about a game, so people see what they are about to lose */
+const brief = g => { const m = g.party.slice().sort((a, b) => b.lv - a.lv)[0], c = g.ribbons.length; return `${nm(m)} level ${m.lv}, ${Object.keys(g.caught).length} bagged, ${c} chain${c === 1 ? '' : 's'}, ${big(Math.round(g.cred || 0))} street cred`; };
+const sureErase = async () => await askBox({ h: 'Are you sure you want to delete your game?', x: S.party.length ? brief(S) : '', yes: 'Yes, delete it' }) && await askBox({ h: 'Are you absolutely sure you want to erase your game?', p: 'This is permanent and you will not be able to retrieve your data.', yes: 'Yes, erase it', last: true });
 function sheet(title, html, bind, back = 'Back') { return new Promise(r => { if (sheetDone) sheetDone(); const close = v => { if (sheetDone !== close) return; sheetDone = null; $('sheet').hidden = true; r(v); }; sheetDone = close; $('sh').textContent = title; $('sx').textContent = back || ''; $('sx').hidden = !back; $('sb').innerHTML = html; $('sb').scrollTop = 0; $('sheet').hidden = false; bind && bind($('sb'), close); }); }
 $('sx').onclick = () => { sfx.tap(); sheetDone && sheetDone(); };
 
@@ -1116,7 +1136,7 @@ for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEve
 pad.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); addEventListener('contextmenu', e => { if (e.target.tagName !== 'TEXTAREA' && !e.target.closest?.('#mug')) e.preventDefault(); }); addEventListener('blur', () => { padUp(); down.length = 0; });
 const pressA = () => { if (evoDone) evoDone(); else if (!$('dlg').hidden) { if (dlgNext) dlgNext(); } else if (mode === 'walk' && !busy) interact(); };
 $('wB').onclick = async () => { if (mode !== 'walk' || busy) return; sfx.tap(); if (ROOMS.on) return guard(ROOMS.leave); held = -1; path = []; if (S.party.length) save(true); let a; if (S.party.length && atRisk() && self.ACCOUNT) { a = await say('', ['Stopping for now? Log in to save online, or copy your save the old way.'], ['Log in', 'Copy my save', 'Go back', 'Keep playing']); if (a === 0) { if (await account() !== 'in') return; } else if (a === 1) { await copyCode(); a = 0; } else a -= 2; } else if (S.party.length && atRisk()) { a = await say('', ['Stopping for now? Save your game first, so you can carry on next time.'], ['Save game', 'Go back', 'Keep playing']); if (a === 0) await copyCode(); else a--; } else a = await say('', [S.party.length ? 'Go back to the title screen? Your game is saved.' : 'Go back to the title screen?'], ['Go back', 'Keep playing']); if (a === 0) toTitle(); };
-function toTitle() { mode = 'title'; music(null); sure = 0; $('tNew').textContent = 'Start over'; $('tNew').className = ''; $('title').hidden = false; titleButtons(); }
+function toTitle() { mode = 'title'; music(null); $('title').hidden = false; titleButtons(); }
 $('tripX').onclick = () => { sfx.tap(); soberUp(); }; $('bA').onclick = pressA; $('bM').onclick = () => { if (mode === 'walk' && !busy) { sfx.tap(); openMenu('crew'); } };
 const KEYS = { ArrowDown: 0, s: 0, ArrowUp: 1, w: 1, ArrowLeft: 2, a: 2, ArrowRight: 3, d: 3 };
 const down = [];
@@ -1153,7 +1173,7 @@ function openMenu(t) {
     if ($('oN')) $('oN').onclick = () => { if (self.ACCOUNT) { sfx.tap(); return settle(newer).then(() => { if (!$('menu').hidden) openMenu('more'); }); } adopt(newer); newer = null; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} closeMenu(); go(S.x, S.y, S.dir); P.zone = null; };
     if ($('oB')) $('oB').onclick = () => { S.buzz = S.buzz === false; sfx.tap(); openMenu('more'); };
     if ($('oP')) { $('oP').onclick = () => { sfx.tap(); sheet('Privacy policy', self.APP.privacy); }; $('oC').onclick = () => { sfx.tap(); sheet('Credits', self.APP.credits); }; }
-    let armed = 0; $('oR').onclick = () => { if (!armed) { armed = 1; $('oR').textContent = 'Tap again to erase everything'; $('oR').className = 'tom'; return; } newer = null; const keep = { mute: S.mute, music: S.music, buzz: S.buzz }; { const a = alias(); S = Object.assign(fresh(), keep); if (a) S.alias = a; } try { localStorage.removeItem(KEY); } catch (e) {} self.onSave?.(''); if (self.ACCOUNT?.in) ACCOUNT.write({ json: '', at: Date.now() }).catch(() => {}); closeMenu(); go(S.x, S.y, 1); P.zone = null; goal(); };
+    $('oR').onclick = async () => { sfx.tap(); if (!await sureErase()) return; newer = null; const keep = { mute: S.mute, music: S.music, buzz: S.buzz }; { const a = alias(); S = Object.assign(fresh(), keep); if (a) S.alias = a; } try { localStorage.removeItem(KEY); } catch (e) {} self.onSave?.(''); if (self.ACCOUNT?.in) ACCOUNT.write({ json: '', at: Date.now() }).catch(() => {}); closeMenu(); go(S.x, S.y, 1); P.zone = null; goal(); };
   }
 }
 /* everybody who runs a block: the Block Bosses and the gang leaders, where they stand and if you beat them */
@@ -1229,9 +1249,9 @@ function enterWorld() { seatLegends(); $('title').hidden = true; mode = 'walk'; 
 const named = async () => !self.BOARD || !!alias() || await askAlias() === true;
 $('tGo').onclick = async () => { wakeAudio(); sfx.up(); if (await named()) { if (!$('title').hidden) enterWorld(); } else titleButtons(); };
 $('tAli').onclick = async () => { wakeAudio(); sfx.tap(); await askAlias(); titleButtons(); }; $('tRk').onclick = () => { wakeAudio(); sfx.tap(); rankings(); };
-$('tLoad').onclick = async () => { wakeAudio(); sfx.tap(); if (await loadCode() === true) { sure = 0; $('tNew').textContent = 'Start over'; $('tNew').className = ''; titleButtons(); } };
+$('tLoad').onclick = async () => { wakeAudio(); sfx.tap(); if (await loadCode() === true) titleButtons(); };
 $('tLog').onclick = $('tAcct').onclick = async () => { wakeAudio(); sfx.tap(); await account(); titleButtons(); };
-let sure = 0; $('tNew').onclick = async () => { if (!sure) { sure = 1; $('tNew').textContent = 'Erase save and start?'; $('tNew').className = 'tom'; return; } if (!await named()) return titleButtons(); const a = alias(); S = fresh(); if (a) S.alias = a; enterWorld(); };
+$('tNew').onclick = async () => { wakeAudio(); sfx.tap(); if (!await sureErase()) return; if (!await named()) return titleButtons(); const a = alias(); S = fresh(); if (a) S.alias = a; enterWorld(); };
 async function start(d) {
   const s = d && d.S || readLocal(); if (s) { adopt(s); lastBody = body(); } const looked = openCloud().then(() => { if (mode === 'title') titleButtons(); }); await loadArt(); if (!s && (self.claude?.use || self.ACCOUNT?.in)) { $('tGo').textContent = 'Finding your save'; await Promise.race([looked, new Promise(r => setTimeout(r, 6000))]); } artReady = true; titleButtons(); requestAnimationFrame(frame); if (d && d.S && d.on) enterWorld();
 }
