@@ -556,12 +556,16 @@ async function battle(o) {
       await tick(me); await arriveLate(true); if (foe.g > 0) foe.g--;
     } else { await wait(250); await act(foe, me, foeMove()); await tick(foe); await arriveLate(false); if (me.g > 0) me.g--; }
     mineTurn = !mineTurn;
-    if (foe.hp <= 0) { await wilt(foe); if (me.hp > 0 || S.party.some(m => m.hp > 0)) await reward(foe); fi++; if (fi >= foes.length) { if (alive().length) over = 'win'; } else { foe = foes[fi]; S.seen[foe.id] = 1; fought.clear(); fought.add(me); await enter($('foe'), foe, $('pf'), false); await bmsg(`${o.trainer.n} sent out ${nm(foe)}!`); } }
+    /* the last one just dropped: write the win down and save it right now, before level ups and new moves,
+       so closing the game on any of those screens can never eat a chain, a turf or the badge */
+    const drew = foe.hp <= 0 && fi + 1 >= foes.length && o.judge && !alive().length; if (drew) me.hp = 1;
+    if (foe.hp <= 0 && fi + 1 >= foes.length && o.mark) { S.beat[o.mark] = 1; save(true); }
+    if (foe.hp <= 0) { await wilt(foe); if (drew) { upd($('pm'), me, true); await bmsg(`${nm(me)} is still standing. Barely.`, 1100); } if (me.hp > 0 || S.party.some(m => m.hp > 0)) await reward(foe); fi++; if (fi >= foes.length) { if (alive().length) over = 'win'; } else { foe = foes[fi]; S.seen[foe.id] = 1; fought.clear(); fought.add(me); await enter($('foe'), foe, $('pf'), false); await bmsg(`${o.trainer.n} sent out ${nm(foe)}!`); } }
     if (me.hp <= 0) { if (!over) await wilt(me); if (!alive().length) { over = 'lose'; break; } if (!over) { let m = null; while (!m) m = self.AUTO ? alive()[0] : await chooseMon('Who is next?', m => m.hp > 0, true); await swap(m); } }
   }
   $('pm').classList.remove('turn'); $('pf').classList.remove('turn');
   S.party.forEach(tidy);
-  if (over === 'win') { const g = o.trainer ? Math.round(foes[foes.length - 1].lv * (o.judge ? 40 : 18)) : rnd(4, 8) + foe.lv * 2; const got = Math.round(g * (robbed ? 1.5 : 1) * (rank() >= 3 ? 1.25 : 1) * (S.beat.Bbadge ? 1.1 : 1)); S.coins += got; sfx.item(); await bmsg(o.trainer ? `You beat ${o.trainer.n} and got ${got} bread!` : `You found ${got} bread.`, 1000); }
+  if (over === 'win') { const g = o.trainer ? Math.round(foes[foes.length - 1].lv * (o.judge ? 40 : 18)) : rnd(4, 8) + foe.lv * 2; const got = Math.round(g / 2 * (robbed ? 1.5 : 1) * (rank() >= 3 ? 1.25 : 1) * (S.beat.Bbadge ? 1.1 : 1)); S.coins += got; sfx.item(); await bmsg(o.trainer ? `You beat ${o.trainer.n} and got ${got} bread!` : `You found ${got} bread.`, 1000); }
   if (over === 'lose') await bmsg('Your whole squad is out cold...', 1500);
   const u2 = await flash(); $('battle').hidden = true; mode = 'walk'; music(ROOMS.tune);
   let face = 0, mug = null; const bailed = over === 'lose' && S.bag.bail > 0; if (over === 'lose') mug = book(me, foe, [o.gang, foe.id === 56 && 'needles', o.judge && 'judge', o.legend && 'legend', TRIP.on() && 'trip', robbed && 'mask', o.trainer ? 'trainer' : 'wild'].filter(Boolean), o.trainer?.n || nm(foe), bailed); if (bailed) { S.bag.bail--; S.party.forEach(heal); } else if (over === 'lose') { face = lose(S.cred * .1); S.coins = Math.floor(S.coins * .9); S.party.forEach(heal); go(...ZONES[S.home].home); } u2(); goal(); save(true);
@@ -854,16 +858,21 @@ async function jumped(z) {
 async function caller(n) {
   const k = n.gang, G0 = GANGS[k], b = G0.boss;
   if (owns(k)) {
-    const mins = Math.min(60, Math.floor((Date.now() - (S.cut[k] || 0)) / 60000)), cut = mins * G0.pay, c = await say(b.n, [cut > 0 ? `Boss. We been working. Your cut is ${cut} bread.` : 'Boss. We just paid you. Give the people a minute.'], [cut > 0 ? 'Collect it' : 'Fair enough', S.wear === k ? 'Take off the colors' : 'Wear the colors', 'Later']);
+    const mins = Math.min(60, Math.floor((Date.now() - (S.cut[k] || 0)) / 60000)), cut = Math.floor(mins * G0.pay), c = await say(b.n, [cut > 0 ? `Boss. We been working. Your cut is ${cut} bread.` : 'Boss. We just paid you. Give the people a minute.'], [cut > 0 ? 'Collect it' : 'Fair enough', S.wear === k ? 'Take off the colors' : 'Wear the colors', 'Later']);
     if (c === 0 && cut > 0) { S.coins += cut; S.cut[k] = Date.now(); sfx.item(); save(true); toast(`${cut} bread. Being in charge is great.`, 2400); }
     if (c === 1) { S.wear = S.wear === k ? '' : k; sfx.catch(); save(true); toast(S.wear ? `You are wearing ${G0.n.replace('The', 'the')} colors now.` : 'Back to your regular hoodie.', 2400); }
     return;
   }
+  if (S.beat['G' + k]) { await say(b.n, ['You beat me already. Everybody saw it. You just never took what is yours.', 'Go ahead. Take it.']); return takeTurf(k); }
   const l = crewLeft(k); if (l) return say(b.n, [`You do not just walk up to ${b.n}. Get through my people first. ${l === 1 ? 'One is' : l + ' are'} still out there.`, 'Walk around the block. They will find YOU.']);
   if (!alive().length) return say(b.n, ['Your squad is laying on the ground. Come back when they are not.']);
   if (await say(b.n, [b.hi], ['Take the turf', 'Not yet']) !== 0) return;
-  if (await battle({ foes: b.team.map(([i, v]) => make(i, v)), trainer: b, judge: 1, gang: k }) !== 'win') return;
-  S.beat['T' + k] = 1; S.cut[k] = Date.now(); const cr = rep(400 + turfs() * 200), gift = { crumb: ['blunt', 'brass'], sock: ['ski', 'edible'], bingo: ['phone', 'golden'], hoa: ['bail', 'golden'] }[k]; gift.forEach(i => give(i, 2)); for (const c of CREW) if (c.gang === k) goHome(c); chunks.clear(); P.quiet = 0; sfx.catch(); goal(); save(true); await say(b.n, [b.bye]);
+  if (await battle({ foes: b.team.map(([i, v]) => make(i, v)), trainer: b, judge: 1, gang: k, mark: 'G' + k }) !== 'win') return;
+  await takeTurf(k);
+}
+async function takeTurf(k) {
+  const G0 = GANGS[k], b = G0.boss; if (owns(k)) return;
+  S.beat['T' + k] = S.beat['G' + k] = 1; S.cut[k] = Date.now(); const cr = rep(400 + turfs() * 200), gift = { crumb: ['blunt', 'brass'], sock: ['ski', 'edible'], bingo: ['phone', 'golden'], hoa: ['bail', 'golden'] }[k]; gift.forEach(i => give(i, 2)); for (const c of CREW) if (c.gang === k) goHome(c); chunks.clear(); P.quiet = 0; sfx.catch(); goal(); save(true); await say(b.n, [b.bye]);
   await sheet('You took the turf', `<div class="credup" style="background:${G0.c}"><small>${ZONES[G0.turf].n} belongs to</small><b>YOU</b><small>+${big(cr)} street cred</small></div><div style="width:150px;margin:14px auto"><svg viewBox="-4 -4 108 122" width="150">${ICON[k](1)}</svg></div><h3 class="sec">What that gets you</h3><p>${G0.n} work for you now. Nobody in their colors will start with you anywhere in the city, and your tag is all over the block.</p><p style="margin-top:8px">Come back to ${b.n} to collect your cut. It builds up for an hour, up to ${G0.pay * 60} bread.</p><p style="margin-top:8px">You can wear their colors, and they show up when you use a burner phone.</p><p class="note" style="margin-top:10px">Also in your pockets: ${gift.map(i => '2 ' + ITEMS[i].n.toLowerCase().replace(/([^sy])$/, '$1s')).join(' and ')}.</p>`, 0, 'Run it');
 }
 async function wildFight() { const z = zoneAt(S.x, S.y), wl = PATCHES[PATCH[S.y * W + S.x]] || z.wild, tot = wl.reduce((a, w) => a + w[1], 0); let r = Math.random() * tot, id = wl[0][0]; for (const [i, w] of wl) { if ((r -= w) < 0) { id = i; break; } } await battle({ foes: [make(id, rnd(...z.lv), Math.random() < (TRIP.on() ? SHINY.trip : SHINY.normal) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {})] }); }
@@ -875,12 +884,18 @@ async function fightTrainer(n, saw) {
   if (await battle({ foes: t.team.map(([i, l]) => make(i, l)), trainer: t }) === 'win') { S.beat[n.key] = 1; await say(t.n, [t.bye]); save(true); } else n.cool = 1;
 }
 async function fightJudge(n) {
-  const j = JUDGES[n.key], done = S.ribbons.includes(n.key);
+  const j = JUDGES[n.key], done = S.ribbons.includes(n.key), mark = 'J' + n.key;
+  /* beat them but the chain never made it to you: no rematch, just take it */
+  if (!done && S.beat[mark]) { await say(j.n, ['Hold up. You beat me already and you walked off without your chain.', 'I am a lot of things, but I pay up. Here.']); return giveChain(n); }
   if (done) { if (await say(j.n, [n.key === 'towers' ? 'Here to renew the lease? It went up.' : 'You want to run it back? I have been practicing.'], ['Rematch', 'Not now']) !== 0) return; }
   else if (await say(j.n, [j.hi], ['I am ready', 'Not yet']) !== 0) return;
   if (!alive().length) return say(j.n, ['Your squad is a mess. Hit the corner store first.']);
-  if (await battle({ foes: j.team.map(([i, l]) => make(i, l)), trainer: j, judge: 1 }) !== 'win' || done) return;
-  S.ribbons.push(n.key); const cr = rep(250); sfx.catch(); goal(); save(true); await say(j.n, [j.bye]); await say('', [`The whole block saw that. You got ${cr} street cred.`]); if (S.ribbons.length === 3 && !swims()) await say('Granny Smoke', ['*your phone buzzes* Baby it is me. Your Granny. I found something in the closet for you.', 'Come by the stoop. Bring a towel.']); toast(atRisk() ? `${j.ribbon} won! Press Back, then Save game, to keep it.` : `${j.ribbon} won!`, atRisk() ? 5000 : 2600);
+  if (await battle({ foes: j.team.map(([i, l]) => make(i, l)), trainer: j, judge: 1, mark: done ? '' : mark }) !== 'win' || done) return;
+  await giveChain(n);
+}
+async function giveChain(n) {
+  const j = JUDGES[n.key]; if (S.ribbons.includes(n.key)) return;
+  S.beat['J' + n.key] = 1; S.ribbons.push(n.key); const cr = rep(250); sfx.catch(); goal(); save(true); await say(j.n, [j.bye]); await say('', [`The whole block saw that. You got ${cr} street cred.`]); if (S.ribbons.length === 3 && !swims()) await say('Granny Smoke', ['*your phone buzzes* Baby it is me. Your Granny. I found something in the closet for you.', 'Come by the stoop. Bring a towel.']); toast(atRisk() ? `${j.ribbon} won! Press Back, then Save game, to keep it.` : `${j.ribbon} won!`, atRisk() ? 5000 : 2600);
   if (n.key === 'towers') await sheet('King of the City', `<div class="cards">${S.party.map((m, i) => card(m, i)).join('')}</div><p class="sec">The squad that beat The Landlord</p><p class="note">All five chains are yours. The Midnight Rooftops and the Old Subway are open. Five legends are still out there, each hiding way off the road. ${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
 }
 async function starter() {
@@ -907,7 +922,7 @@ async function dig(n) {
   const q = Math.random();
   if (q < .1 && alive().length) { const id = pick([4, 37, 40]); await say('', [`Something in here is already eating. ${DEX[id].name} jumps out!`]); return battle({ foes: [make(id, rnd(...z.lv))] }); }
   if (q < .4) { sfx.miss(); await say('', [pick(JUNK)]); return save(); }
-  if (q < .62) { const b = rnd(12, 34) + S.ribbons.length * 12; S.coins += b; sfx.item(); await say('', [pick([`${b} bread, folded up in a napkin.`, `A pair of jeans with ${b} bread in the pocket.`, `${b} bread. Sticky, but it spends.`])]); return save(); }
+  if (q < .62) { const b = rnd(6, 17) + S.ribbons.length * 6; S.coins += b; sfx.item(); await say('', [pick([`${b} bread, folded up in a napkin.`, `A pair of jeans with ${b} bread in the pocket.`, `${b} bread. Sticky, but it spends.`])]); return save(); }
   const k = loot(); sfx.item(); await say('', [`You found ${ITEMS[k].ball || k === 'food' ? 'a ' : ''}${give(k)}! ${ITEMS[k].d}`]); save();
 }
 /* Needles lives in the box. Taking the stash means taking his house. Returns true if the stash is yours */
@@ -921,7 +936,7 @@ async function needles(n) {
   if (r !== 'lose') await say('', ['Needles grabbed the shoebox, climbed back in and walked off sideways. The stash went with him.']); return false;
 }
 async function stash(z, n) {
-  sfx.catch(); const a = loot(), b = loot(a), c = loot(b), bread = rnd(60, 120) + S.ribbons.length * 40, all = [a, b, c, 'acid'], names = [...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return ITEMS[k].n + (n > 1 ? ' x' + n : ''); });
+  sfx.catch(); const a = loot(), b = loot(a), c = loot(b), bread = rnd(30, 60) + S.ribbons.length * 20, all = [a, b, c, 'acid'], names = [...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return ITEMS[k].n + (n > 1 ? ' x' + n : ''); });
   if (await say('', ['There is a shoebox taped to the bottom of the can. This is somebody\'s STASH.', `Inside: ${names.join(', ')} and ${bread} bread.`], ['Take all of it', 'Put it back']) !== 0) { S.party.forEach(heal); sfx.heal(); const cr = rep(60 + topLv() * 6); await say('', ['You taped it back up. A voice from an upstairs window says "Respect."', `Somebody sent down plates. Your whole squad is healed, and you got ${cr} street cred.`]); return save(true); }
   if (alive().length && (!S.seen[56] || Math.random() < .5)) { if (!await needles(n || { x: S.x + D4[S.dir][0], y: S.y + D4[S.dir][1] })) return save(true); }
   else if (rank() >= 4 && Math.random() < .25) await say(pick(OWNERS)[0], ['Hey! That is my... oh. It is you. My bad. Take it. Take the box too.']);
@@ -970,19 +985,20 @@ const WAYS = { block: ['stoop', 'north', 0], park: ['stoop', 'west', 0], rows: [
 const inZ = id => { const n = ZONES[id].n; return /^The /.test(n) ? 'the ' + n.slice(4) : /(Market|Blocks|Strip)$/.test(n) ? 'the ' + n : n; };
 const wayTo = id => `Go ${WAYS[id][1]} from ${inZ(WAYS[id][0])}.`, chains = n => `${n} chain${n === 1 ? '' : 's'}`;
 const isOpen = id => !WAYS[id] || S.ribbons.length >= WAYS[id][2];
-const nextBoss = () => { const id = RIBBON_ORDER.find(r => !S.ribbons.includes(r)); return id && { id, n: JUDGES[id].n, at: `${inZ(id)}, ${WAYS[id][1]} of ${inZ(WAYS[id][0])}` }; };
+const owedChain = id => !!S.beat['J' + id] && !S.ribbons.includes(id);
+const nextBoss = () => { const id = RIBBON_ORDER.find(owedChain) || RIBBON_ORDER.find(r => !S.ribbons.includes(r)); return id && { id, owed: owedChain(id), n: JUDGES[id].n, at: `${inZ(id)}, ${WAYS[id][1]} of ${inZ(WAYS[id][0])}` }; };
 /* a closed road says what is behind it, what you really have, and who to go beat */
 function barricade(n) {
   const A = zoneAt(n.x, n.y).id, B = zoneAt(n.v ? n.x - 1 : n.x, n.v ? n.y : n.y + 1).id, id = WAYS[A]?.[0] === B ? A : B, q = nextBoss(), have = RIBBON_ORDER.filter(r => S.ribbons.includes(r)).map(r => 'the ' + JUDGES[r].ribbon), list = have.length > 1 ? have.slice(0, -1).join(', ') + ' and ' + have[have.length - 1] : have[0];
-  return say('Barricade', [`Road closed. You need ${chains(n.need)} to get into ${inZ(id)}. ${have.length ? `You have ${have.length}: ${list}.` : 'You do not have any yet.'}${S.beat.Bbadge && have.length ? ' The Street Badge is not one.' : ''}`, ...q ? [`Next one is ${q.n} in ${q.at}.`] : []]);
+  return say('Barricade', [`Road closed. You need ${chains(n.need)} to get into ${inZ(id)}. ${have.length ? `You have ${have.length}: ${list}.` : 'You do not have any yet.'}${S.beat.Bbadge && have.length ? ' The Street Badge is not one.' : ''}`, ...q ? [q.owed ? `${q.n} still owes you a chain. Go talk to them in ${q.at}.` : `Next one is ${q.n} in ${q.at}.`] : []]);
 }
 function goalText() {
   if (ROOMS.on) return ROOMS.goal();
   if (!S.party.length) return ['The Stoop', 'Talk to Granny Smoke. She is just ahead of you.']; const n = S.ribbons.length, top = Math.max(...S.party.map(m => m.lv)), z = zoneAt(S.x, S.y).n;
   if (n === 0 && top < 9) return [z, 'Level up on Main Block (north) or in Blaze Park (west).'];
-  const zg = zoneAt(S.x, S.y).gang; if (zg && !owns(zg)) { const l = crewLeft(zg); const q = nextBoss(), nx = q ? ` Next chain: ${inZ(q.id)}.` : ''; return [z, (l ? `Beat the crew here, ${l} left. Then take on ${GANGS[zg].boss.n}.` : `The crew is done. Take on ${GANGS[zg].boss.n} at the hideout.`) + nx]; }
+  const zg = zoneAt(S.x, S.y).gang; if (zg && !owns(zg)) { const l = crewLeft(zg); const q = nextBoss(), nx = q ? ` Next chain: ${inZ(q.id)}.` : ''; return [z, (S.beat['G' + zg] ? `${GANGS[zg].boss.n} owes you this turf. Go talk to them at the hideout.` : l ? `Beat the crew here, ${l} left. Then take on ${GANGS[zg].boss.n}.` : `The crew is done. Take on ${GANGS[zg].boss.n} at the hideout.`) + nx]; }
   const q = nextBoss(), gift = n >= 3 && !swims();
-  if (q) return [z, `Beat ${q.n} in ${q.at}.${gift ? ' Granny Smoke has something for you, too.' : ''}`];
+  if (q) return [z, `${q.owed ? `${q.n} owes you a chain. Go get it in` : `Beat ${q.n} in`} ${q.at}.${gift ? ' Granny Smoke has something for you, too.' : ''}`];
   if (gift) return [z, 'Granny Smoke found something for you. She is by the crossroads at the Stoop.'];
   return [z, nCaught() < ROSTER.length ? `Fill the Rap Sheet: ${nCaught()} of ${ROSTER.length} found. ${LEGENDS.filter(d => !S.beat['L' + d.id]).length} legends still loose.` : S.crown ? 'You found them all!' : 'You found them all! Tell Granny Smoke.'];
 }
@@ -1085,7 +1101,7 @@ function openMenu(t) {
   if (t === 'crew') { b.innerHTML = S.party.length ? credCard() + (self.BOARD ? '<button id="rkB" class="sun">RANKINGS</button>' : '') + `<p class="note" style="margin-bottom:10px">The first one walks with you and battles first. Tap one to see its moves and put them in order.</p><div class="cards">${S.party.map((m, i) => card(m, 'p' + i, i ? '' : 'lead')).join('')}</div><h3 class="sec">On your couch</h3>${S.box.length ? `<div class="cards">${S.box.map((m, i) => card(m, 'b' + i)).join('')}</div>` : '<p class="note">Anything you bag past six crashes here.</p>'}` : '<p class="note">Nobody yet. Talk to Granny Smoke by the crossroads.</p>'; if ($('rkB')) $('rkB').onclick = async () => { sfx.tap(); await rankings(); }; if ($('credB')) $('credB').onclick = async () => { sfx.tap(); await credSheet(); }; b.querySelectorAll('.card').forEach(c => c.onclick = async () => { sfx.tap(); const k = c.dataset.i, L0 = k[0] === 'p' ? S.party : S.box; await monSheet(L0[+k.slice(1)], L0); openMenu('crew'); }); }
   if (t === 'bag') {
     const have = Object.keys(ITEMS).filter(k => S.bag[k] > 0), row = k => { const i = ITEMS[k], more = i.fakeid && S.low ? ` ${S.low} steps left on the last one.` : ''; return `<div class="row"><div>${i.n}${i.ride ? '' : `, ${S.bag[k]} left`}<small>${i.d}${more}</small></div>${i.ball || i.auto ? '' : i.fight ? '<small class="only">In a fight</small>' : `<button data-k="${k}" class="sun">${i.acid ? 'Take it' : i.ride ? S.ride ? 'Park it' : 'Ride' : 'Use'}</button>`}</div>`; };
-    b.innerHTML = `<h3 style="font-size:18px">${S.coins} bread</h3>` + (have.length ? Object.keys(SHELF).map(c => { const l = have.filter(k => ITEMS[k].cat === c); return l.length ? `<h3 class="sec">${SHELF[c]}</h3>` + l.map(row).join('') : ''; }).join('') : '<p class="note">Empty. Corner stores sell all kinds of things, and people hide stuff in the garbage cans.</p>') + (S.crate ? `<h3 class="sec">Under your arm</h3><div class="row"><div>Mystery crate<small>${S.crate} more step${S.crate === 1 ? '' : 's'} until it wakes up. It is breathing.</small></div></div>` : '') + `<h3 class="sec">Chains, ${S.ribbons.length} of ${RIBBON_ORDER.length}</h3><div class="rib">${RIBBON_ORDER.map(r => `<span class="${S.ribbons.includes(r) ? '' : 'no'}" style="background:${mix(JUDGES[r].c, '#2a1836', .3)}">${JUDGES[r].ribbon}</span>`).join('')}</div>${nextBoss() ? `<p class="note" style="margin-top:8px">Next one: ${nextBoss().n} in ${nextBoss().at}.</p>` : ''}<h3 class="sec">Badge</h3><div class="rib"><span class="${S.beat.Bbadge ? '' : 'no'}" style="background:#a8540c">Street Badge</span></div><p class="note" style="margin-top:8px">From the Rec Center. It is not a chain, so it does not open roads.</p>`;
+    b.innerHTML = `<h3 style="font-size:18px">${S.coins} bread</h3>` + (have.length ? Object.keys(SHELF).map(c => { const l = have.filter(k => ITEMS[k].cat === c); return l.length ? `<h3 class="sec">${SHELF[c]}</h3>` + l.map(row).join('') : ''; }).join('') : '<p class="note">Empty. Corner stores sell all kinds of things, and people hide stuff in the garbage cans.</p>') + (S.crate ? `<h3 class="sec">Under your arm</h3><div class="row"><div>Mystery crate<small>${S.crate} more step${S.crate === 1 ? '' : 's'} until it wakes up. It is breathing.</small></div></div>` : '') + `<h3 class="sec">Chains, ${S.ribbons.length} of ${RIBBON_ORDER.length}</h3><div class="rib">${RIBBON_ORDER.map(r => `<span class="${S.ribbons.includes(r) ? '' : 'no'}" style="background:${mix(JUDGES[r].c, '#2a1836', .3)}">${JUDGES[r].ribbon}</span>`).join('')}</div>${nextBoss() ? `<p class="note" style="margin-top:8px">${nextBoss().owed ? `${nextBoss().n} still owes you one. Go talk to them in` : `Next one: ${nextBoss().n} in`} ${nextBoss().at}.</p>` : ''}<h3 class="sec">Badge</h3><div class="rib"><span class="${S.beat.Bbadge ? '' : 'no'}" style="background:#a8540c">Street Badge</span></div><p class="note" style="margin-top:8px">From the Rec Center. It is not a chain, so it does not open roads.</p>`;
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = async () => { sfx.tap(); const k = x.dataset.k, i = ITEMS[k];
       if (i.acid) { if (TRIP.on()) { x.textContent = 'Already on one'; return; } S.bag[k]--; closeMenu(); return trip(); }
       if (i.ride) { S.ride = S.ride ? 0 : 1; closeMenu(); return toast(S.ride ? 'You are on the scooter. Act natural.' : 'You parked it. It will not be there long.', 2400); }
@@ -1106,7 +1122,7 @@ function openMenu(t) {
   }
 }
 /* everybody who runs a block: the Block Bosses and the gang leaders, where they stand and if you beat them */
-const bigShots = () => npcs.filter(n => n.kind === 'judge' || n.kind === 'caller').map(n => { const g = n.kind === 'caller' && GANGS[n.gang], d = g ? g.boss : JUDGES[n.key], z = zoneAt(n.x, n.y); return { n, z, g, name: d.n, c: g ? g.c : d.c, lv: Math.max(...d.team.map(t => t[1])), won: g ? owns(n.gang) : S.ribbons.includes(n.key) }; });
+const bigShots = () => npcs.filter(n => n.kind === 'judge' || n.kind === 'caller').map(n => { const g = n.kind === 'caller' && GANGS[n.gang], d = g ? g.boss : JUDGES[n.key], z = zoneAt(n.x, n.y); return { n, z, g, name: d.n, c: g ? g.c : d.c, lv: Math.max(...d.team.map(t => t[1])), won: g ? owns(n.gang) : S.ribbons.includes(n.key), owed: g ? !!S.beat['G' + n.gang] && !owns(n.gang) : owedChain(n.key) }; });
 let bossOn = false;
 /* the Show bosses button on the map. The faces go in their own layer on top of the whole map, dark areas too.
    They blink once a second. Solid: still has to be beaten. See-through with a check: done */
@@ -1118,7 +1134,7 @@ function bossMap(b) {
     O.innerHTML = bossOn ? all.map((q, i) => `<button class="bk${q.won ? ' won' : ''}" data-i="${i}" aria-label="${q.name}, ${q.won ? 'beaten' : 'not beaten yet'}" style="left:clamp(18px,${(q.n.x + .5) / W * 100}%,100% - 18px);top:clamp(18px,${(q.n.y + .5) / H * 100}%,100% - 18px)"><span style="background:${q.c}"><svg viewBox="10 -16 80 80" aria-hidden="true">${person(q.n.look, 0, 0)}</svg>${q.won ? '<i><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4.2 4.2L16 6" fill="none" stroke="#1c1030" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>' : ''}</span></button>`).join('') : '';
   };
   B.onclick = () => { sfx.tap(); bossOn = !bossOn; draw(); };
-  O.onclick = e => { const x = e.target.closest('.bk'); if (!x) return; sfx.tap(); const q = all[+x.dataset.i], at = (/(Market|Blocks|Strip)$/.test(q.z.n) && !/^The /.test(q.z.n) ? 'the ' : '') + q.z.n; O.querySelectorAll('.bk').forEach(y => y.classList.toggle('pick', y === x)); N.innerHTML = `<b>${q.name}</b>. ${q.g ? `Runs ${q.g.n.replace('The', 'the')} in ${at}`.replace(/\.$/, '') : `Block Boss of ${at}, ${JUDGES[q.n.key].type}`}. ${q.won ? 'Beaten already.' : `Goes up to level ${q.lv}. Not beaten yet.${S.visited[q.z.id] ? '' : isOpen(q.z.id) ? ` ${wayTo(q.z.id)}` : ` That road opens with ${chains(WAYS[q.z.id][2])}.`}`}`; };
+  O.onclick = e => { const x = e.target.closest('.bk'); if (!x) return; sfx.tap(); const q = all[+x.dataset.i], at = (/(Market|Blocks|Strip)$/.test(q.z.n) && !/^The /.test(q.z.n) ? 'the ' : '') + q.z.n; O.querySelectorAll('.bk').forEach(y => y.classList.toggle('pick', y === x)); N.innerHTML = `<b>${q.name}</b>. ${q.g ? `Runs ${q.g.n.replace('The', 'the')} in ${at}`.replace(/\.$/, '') : `Block Boss of ${at}, ${JUDGES[q.n.key].type}`}. ${q.won ? 'Beaten already.' : q.owed ? `You beat them, but you never got your ${q.g ? 'turf' : 'chain'}. Go talk to them.` : `Goes up to level ${q.lv}. Not beaten yet.${S.visited[q.z.id] ? '' : isOpen(q.z.id) ? ` ${wayTo(q.z.id)}` : ` That road opens with ${chains(WAYS[q.z.id][2])}.`}`}`; };
   draw();
 }
 function mini() { const c = $('mini'), q = c.getContext('2d'), s = 6; c.width = W * s; c.height = H * s; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const z = zoneAt(x, y), secret = z.lair && Math.abs(x - z.lair[0]) < 4 && Math.abs(y - z.lair[1]) < 4, t = secret ? [GROUND, CROP, GROUND, WALL][Math.floor(hash(x >> 1, y >> 1, 3) * 4)] : at(x, y), p = z.pal; q.fillStyle = !S.visited[z.id] ? '#4a3d58' : t === PATH || t === GATE ? p.p : t === WATER ? p.w : t === WALL ? mix(p.mid, '#2a1836', .25) : t === CROP ? mix(p.g2, '#2a1836', .28) : t === SOLID || t === DOOR ? '#ff3d6a' : p.g; q.fillRect(x * s, y * s, s, s); } const dot = (x, y, r, f) => { q.beginPath(); q.arc((x + .5) * s, (y + .5) * s, r, 0, 7); q.fillStyle = f; q.fill(); q.lineWidth = 3; q.strokeStyle = '#2a1836'; q.stroke(); }; for (const n of npcs) if (S.visited[zoneAt(n.x, n.y).id]) { if (n.kind === 'stand') dot(n.x, n.y, 9, '#fff'); if (n.kind === 'judge') dot(n.x, n.y, 10, '#ffcf33'); if (n.kind === 'caller') dot(n.x, n.y, 10, GANGS[n.gang].c); } for (const k in DOORS) { const [x, y] = k.split(',').map(Number); if (S.visited[zoneAt(x, y).id]) dot(x, y, 10, '#38c8ff'); } dot(S.x, S.y, 13, '#ff3d6a'); }

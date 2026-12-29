@@ -12,7 +12,7 @@ const houseI = k => B('M4 48L50 6L96 48L84 48L84 92L16 92L16 48Z', '#fffaf0', '#
 const ICON = { crumb: loafI, sock: sockI, bingo: ballI, hoa: houseI };
 
 const GANGS = {
-  crumb: { n: 'The Crumb Boys', one: 'Crumb Boy', c: '#ff9a2a', turf: 'bodega', shout: ['AYE!', 'CRUMBS!', 'YO BREAD!'], tag: 'CRUMB', pay: 3,
+  crumb: { n: 'The Crumb Boys', one: 'Crumb Boy', c: '#ff9a2a', turf: 'bodega', shout: ['AYE!', 'CRUMBS!', 'YO BREAD!'], tag: 'CRUMB', pay: 1.5,
     open: ['This is a bread neighborhood. You smell like bread.', 'Aye. AYE. Empty the pockets. Crumbs count.', 'You are standing on somebody\'s sandwich.'],
     beat: ['Respect. Take the heel of the loaf.', 'We good. We bread. We family.'],
     boss: { n: 'Big Focaccia', team: [[38, 14], [33, 14], [53, 15], [3, 16]], hi: 'I started with one roll. ONE ROLL. Now I run six blocks and a toaster oven. You think you can take my yeast?', bye: 'Fine. You rose to the occasion. The Bodega Blocks are yours. Water the sourdough starter. His name is Kevin.' },
@@ -25,7 +25,7 @@ const GANGS = {
       ['rows', 'Stale Steve', [[4, 9], [33, 10]], 'We are expanding. Like dough. Into YOUR block.', 'We over-proofed.'],
       ['rows', 'Hot Pocket Pete', [[48, 11]], 'Frozen in the middle, baby. In my HEART.', 'Still frozen in the middle.'],
       ['market', 'Garlic Knot Nate', [[53, 15], [36, 15]], 'I came all the way from the Bodega Blocks to be rude to you.', 'It is a long walk back.'] ] },
-  sock: { n: 'The Wet Socks', one: 'Wet Sock', c: '#2fc8b8', turf: 'spin', shout: ['SQUISH!', 'AYE!', 'SPIN CYCLE!'], tag: 'WET SOX', pay: 5,
+  sock: { n: 'The Wet Socks', one: 'Wet Sock', c: '#2fc8b8', turf: 'spin', shout: ['SQUISH!', 'AYE!', 'SPIN CYCLE!'], tag: 'WET SOX', pay: 2.5,
     open: ['You got dry socks on? That is DISRESPECTFUL.', 'We all wear one wet sock. By choice. Think about what that does to a person.', 'Step in the puddle. Do it. Step in it.'],
     beat: ['You ever need a sock, wet, you call me.', 'Your laundry is safe here. Damp, but safe.'],
     boss: { n: 'Static Cling', team: [[39, 26], [37, 26], [35, 27], [16, 28]], hi: 'Every dryer in this city eats one sock per load. You never asked where they go. They go to ME.', bye: 'I am all washed up. Spin City is yours. There are four thousand socks in the back. None of them match.' },
@@ -38,7 +38,7 @@ const GANGS = {
       ['courts', 'Ankle Sock Andre', [[55, 21], [32, 21]], 'Low cut. Low life. Let us go.', 'My heels are cold.'],
       ['courts', 'Tube Sock Tony', [[2, 22], [35, 22]], 'Pulled up to the KNEE. You know what that means? It means I am serious.', 'They fell down. It is over.'],
       ['freezer', 'Frozen Toe Joe', [[35, 25], [39, 25]], 'Wet sock. In a freezer. I cannot feel ANYTHING. Try me.', 'Did I win? I cannot feel it.'] ] },
-  bingo: { n: 'The Bingo Mob', one: 'Bingo Mobster', c: '#ff6fae', turf: 'bingo', shout: ['YOO HOO!', 'BINGO!', 'EXCUSE ME!'], tag: 'B-17', pay: 9,
+  bingo: { n: 'The Bingo Mob', one: 'Bingo Mobster', c: '#ff6fae', turf: 'bingo', shout: ['YOO HOO!', 'BINGO!', 'EXCUSE ME!'], tag: 'B-17', pay: 4.5,
     open: ['Hold my hard candy, Doris.', 'You are in my seat. Every seat is my seat.', 'I have buried three husbands and a bookie, sweetheart.'],
     beat: ['You are too skinny. Come by, I will make a plate.', 'Such a nice kid. Terrible manners. Great hands.'],
     boss: { n: 'Nana Knuckles', team: [[34, 36], [31, 36], [48, 37], [38, 38], [49, 39]], hi: 'I have been calling numbers on this strip since before your mother was an idea. B-4? As in, BE FOR REAL. Sit down.', bye: 'Well. I will be. The Strip is yours, honey. The snack bar closes at four and the grudges never do.' },
@@ -51,7 +51,7 @@ const GANGS = {
       ['warehouse', 'Rave Gran Ruth', [[27, 27], [22, 28]], 'I came to complain about the noise and then the beat dropped.', 'My chiropractor is going to be so mad.'],
       ['warehouse', 'Cane Lorraine', [[25, 28], [48, 28]], 'It is not for walking.', 'Now it is for walking.'],
       ['towers', 'Coupon Carol', [[49, 33], [34, 33]], 'I have a coupon for one free beating. It never expires.', 'It expired.'] ] },
-  hoa: { n: 'The H.O.A.', one: 'H.O.A. Member', c: '#8fcf3a', turf: 'hoa', shout: ['EXCUSE ME.', 'IS THAT YOURS?', 'VIOLATION!'], tag: 'H.O.A.', pay: 14,
+  hoa: { n: 'The H.O.A.', one: 'H.O.A. Member', c: '#8fcf3a', turf: 'hoa', shout: ['EXCUSE ME.', 'IS THAT YOURS?', 'VIOLATION!'], tag: 'H.O.A.', pay: 7,
     open: ['That is a violation. So is that. And your face, section four.', 'We have received a complaint about you. I wrote it. Just now.', 'You cannot park your body there.'],
     beat: ['Your grass looks wonderful. Please do not hurt me.', 'We have approved your everything.'],
     boss: { n: 'President Linda', team: [[52, 50], [21, 50], [10, 51], [50, 51], [34, 52], [26, 53]], hi: 'The other gangs have territory. I have BYLAWS. I once fined a cloud. Your existence is up for a vote, and I am the only one who votes.', bye: 'The motion... passes. Cul-de-Sac Heights is yours. The trash cans go out Tuesday. TUESDAY. I am begging you.' },
