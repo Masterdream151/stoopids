@@ -65,7 +65,7 @@ const HAIRS = [
   { n: 'Sweatband', d: 'You have never worked out.', hat: 'sweat' },
   { n: 'Headphones', d: 'Nothing is playing.', hat: 'phones' },
   { n: 'Top hat', d: 'He had it in the back. Nobody asked why.', hat: 'top', hatc: '#2a1836' },
-  { n: 'The Mistake', d: 'Shaky Ray sneezed. Half price.', hat: 'none', cost: 25, x: (d, s) => F('M44 6C52 0 72 6 74 24C66 20 60 26 52 22Z', '#c98e62') + (d === 1 ? F(el(42, 40, 9, 12), '#c98e62') : '') + R(box(26, 12, 22, 9, '#f0cfa0', dots([[37, 16.500, 1.6]], '#c98a5a'), 4, 2.4), -20, 37, 16) + L('M58 8L56 -4M64 10L66 0', 3) }
+  { n: 'The Mistake', d: 'Shaky Ray sneezed. Half price.', hat: 'none', cost: 100, x: (d, s) => F('M44 6C52 0 72 6 74 24C66 20 60 26 52 22Z', '#c98e62') + (d === 1 ? F(el(42, 40, 9, 12), '#c98e62') : '') + R(box(26, 12, 22, 9, '#f0cfa0', dots([[37, 16.500, 1.6]], '#c98a5a'), 4, 2.4), -20, 37, 16) + L('M58 8L56 -4M64 10L66 0', 3) }
 ];
 
 /* ---------- rooms: floor and walls ---------- */
