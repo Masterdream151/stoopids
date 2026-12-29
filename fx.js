@@ -9,6 +9,8 @@
 const starD = (x, y, r, k = .44) => 'M' + [...Array(10)].map((_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * k : r; return (x + Math.cos(a) * q).toFixed(1) + ' ' + (y + Math.sin(a) * q).toFixed(1); }).join('L') + 'Z';
 /* props on a 100 x 100 board */
 const PROPS = {
+  /* faces up, so it can be turned to face where it is crawling */
+  bug: () => LL('M42 22Q36 6 22 4M58 22Q64 6 78 4', 4.4, K) + LL('M34 44Q14 36 4 24M32 58H4M36 72Q18 80 8 96M66 44Q86 36 96 24M68 58H96M64 72Q82 80 92 96', 6.4, K) + B('M50 22C72 22 78 44 74 66C70 90 60 98 50 98C40 98 30 90 26 66C22 44 28 22 50 22Z', '#8a4a24', '#4e2610', LL('M50 40V96', 3.6, '#4e2610') + hi(38, 56, 5, 13, 8)) + B('M34 34C34 16 66 16 66 34C62 44 38 44 34 34Z', '#c07038', '#8a4a24', dots([[43, 30, 3.4], [57, 30, 3.4]], '#fffaf0')),
   star: () => B(starD(50, 50, 44), '#ffcf33', '#d79c1c'),
   boot: () => B('M26 4L66 4L64 48C86 52 99 62 98 80L20 80Z', '#c98440', '#8e5a28', F('M20 4h50v12h-50Z', '#f0d090')) + L('M46 30L64 34M44 42L64 46', 4.4, '#fffaf0') + B('M16 78L100 78L98 96L70 96L66 90L40 90L38 96L16 96Z', '#3a3448', '#1f1a2a'),
   brick: () => B(bx(8, 26, 84, 48, 5), '#c8583c', '#8a3424', L('M8 42L92 42M8 58L92 58M36 26L36 42M62 42L62 58M36 58L36 74', 3, '#8a3424')),
@@ -101,6 +103,17 @@ const pick3 = a => a[Math.random() * a.length | 0];
 const SELF = {
   async rise(v) { v.snd.shine(); for (let i = 0; i < 9; i++) v.go(v.prop(i, v.x + rng(-.4, .4) * v.F, v.base - v.F * .1, v.F * rng(.14, .22)), [{ transform: 'scale(.2)', opacity: 0 }, { transform: `translateY(${-v.F * .4}px) scale(1)`, opacity: 1 }, { transform: `translateY(${-v.F * .95}px) rotate(${rng(-60, 60)}deg) scale(.7)`, opacity: 0 }], 640, { delay: i * 36 }); v.go(v.from, [{ transform: 'none' }, { transform: 'scale(1.08)' }, { transform: 'none' }], 560); await zzz(620); },
   async orbit(v) { v.snd.spin(); for (let i = 0; i < 6; i++) { const k = []; for (let s = 0; s <= 12; s++) { const a = i * 1.047 + s * .7, z = Math.sin(a); k.push({ transform: `translate(${Math.cos(a) * v.F * .56}px,${z * v.F * .18}px) scale(${.8 + z * .3})`, zIndex: z > 0 ? 3 : 1, opacity: s ? s > 11 ? 0 : 1 : 0 }); } v.go(v.prop(i, v.x, v.y, v.F * .22), k, 740, { easing: 'linear' }); } await zzz(650); },
+  /* paranoid: bugs all over it that nobody else can see */
+  async bugs(v) {
+    v.snd.itch(); setTimeout(() => v.snd.itch(), 620);
+    for (let i = 0; i < 14; i++) {
+      const w = v.F * rng(.15, .25), pts = [], k = []; let g = i / 14 * 6.28 + rng(-.3, .3), turn = 0;
+      for (let n = 0; n < 6; n++) { const r = v.F * (n ? rng(.14, .56) : .7); pts.push([Math.cos(g) * r, Math.sin(g) * r + v.F * .06]); g += rng(.35, 1.1) * (i % 2 ? 1 : -1); }
+      pts.forEach((p, n) => { const q = pts[n + 1] || p, o = pts[n - 1] || p, b = n < 5 ? Math.atan2(q[1] - p[1], q[0] - p[0]) * 57.3 + 90 : Math.atan2(p[1] - o[1], p[0] - o[0]) * 57.3 + 90; turn = n ? turn + ((b - turn + 540) % 360 + 360) % 360 - 180 : b; k.push({ transform: `translate(${p[0]}px,${p[1]}px) rotate(${turn}deg) scale(${n ? 1 : .3})`, opacity: n && n < 5 ? 1 : 0 }); });
+      v.go(v.img('bug', v.x, v.y, w), k, 1500, { delay: i * 35, easing: 'linear' });
+    }
+    v.go(v.from, [0, -7, 6, -5, 7, -6, 4, -7, 6, 0].map((x, i) => ({ transform: `translateX(${x}px) rotate(${x * .7}deg) scale(${i % 2 ? 1.02 : 1},${i % 2 ? .97 : 1})` })), 1350, { delay: 220 }); await zzz(1750);
+  },
   async pulse(v) { v.snd.shine(); [0, 130, 260].forEach(t => setTimeout(() => v.ring(v.x, v.y, 1.3), t)); v.go(v.from, [{ transform: 'none', filter: 'brightness(1)' }, { transform: 'scale(1.12)', filter: 'brightness(1.5)' }, { transform: 'scale(.97)', filter: 'brightness(1)' }, { transform: 'scale(1.06)', filter: 'brightness(1.3)' }, { transform: 'none', filter: 'brightness(1)' }], 600); await zzz(560); }
 };
 const HEX = {

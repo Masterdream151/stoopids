@@ -202,7 +202,7 @@ const put = (x, y, v) => { map[y * W + x] = v; };
       clear(23, 3, 6, 6); block(24, 4, 3, 2); objs.push({ x: ox + 24, y: oy + 5, k: 'house', w: 3, h: 3, c: '#5a8a8a' }); road(25, 6, cx, cy, 3);
       for (let y = 17; y < 22; y++) for (let x = 18; x < 27; x++) if (!((x === 18 || x === 26) && (y === 17 || y === 21))) { if (map[k(ox + x, oy + y)] !== PATH) put(ox + x, oy + y, WATER); }
       npcs.push({ kind: 'nana', x: ox + 13, y: oy + 9, dir: 0, look: 'granny', n: 'Granny Smoke' });
-      npcs.push({ kind: 'talk', x: ox + 8, y: oy + 18, dir: 3, look: 'kid', n: 'Lil Dre', lines: ['Some Stoopids evolve! Jay turns into something way bigger at level 20.', 'The rest get certified at level 16 and go full OG at 32. Look for the badge.'] });
+      npcs.push({ kind: 'talk', x: ox + 8, y: oy + 18, dir: 3, look: 'kid', n: 'Lil Dre', lines: ['Some Stoopids evolve! Jay turns into something way bigger at level 20.', 'The rest get certified at level 16 and go full OG at 32. Look for the little crown.'] });
       npcs.push({ kind: 'talk', x: ox + 20, y: oy + 15, dir: 0, look: 'scoot', n: 'Super Steve', lines: ['Rough a wild one up first, THEN throw a bag. Sleeping, sick or greened out ones are easier still.', 'One in fifty comes out the wrong color. Factory defect. Worth more.'] });
       npcs.forEach(n => { if (n.kind !== 'stand' && n.x >= ox && n.y >= oy) { put(n.x, n.y, D4N(n.x, n.y) ? PATH : GROUND); keep.add(k(n.x, n.y)); } });
       npcs.push({ kind: 'talk', x: ox + 23, y: oy + 7, dir: 0, look: 'suit', n: 'Old Head Otis', lore: 1 }); put(ox + 23, oy + 7, GROUND);

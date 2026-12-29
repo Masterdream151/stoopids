@@ -353,7 +353,7 @@ const ROSTER = [
 ];
 const DEX = Object.fromEntries(ROSTER.map(c => [c.id, c]));
 
-/* full sprite. stage 0 = fresh, 1 = certified (chain badge), 2 = OG (crown badge and glow) */
+/* full sprite. stage 0 = fresh, 1 = certified (looks the same), 2 = OG (crown badge and glow) */
 const vb = v => v && `${v[0]} ${v[1]} ${v[2]} ${v[2]}`;
 /* the wrong versions the pawn shop hands out. k multiplies [health, attack, defense, speed] */
 const VARIANTS = [null,
@@ -367,6 +367,6 @@ function sprite(id, o = {}) {
   const c = DEX[id], st = c.evo ? 0 : o.stage || 0, big = c.evo && o.stage, art = big ? c.evo[o.stage - 1].art : c.art;
   let extra = '', back = '';
   if (st === 2) back = `<circle cx="60" cy="60" r="61" fill="#ffcf33" opacity=".3"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<path d="M60 60L${60 + 72 * Math.cos(i * .785)} ${60 + 72 * Math.sin(i * .785)}L${60 + 72 * Math.cos(i * .785 + .24)} ${60 + 72 * Math.sin(i * .785 + .24)}Z" fill="#ffcf33" opacity=".42"/>`).join('');
-  if (st) extra = B(el(104, 106, 11), st === 2 ? '#e0452f' : '#5a35a0', st === 2 ? '#96241a' : '#3a2070', '', 2.4) + (st === 2 ? crownArt(104, 108, .34) : TX(104, 111.500, 15, '✓', '#fff'));
+  if (st === 2) extra = B(el(104, 106, 11), '#e0452f', '#96241a', '', 2.4) + crownArt(104, 108, .34);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${big ? vb(c.evo[o.stage - 1].vb) || '-26 -50 174 174' : vb(c.vb) || '-9 -14 138 138'}" width="256" height="256" class="cr${o.gold ? ' gold' : ''}" aria-hidden="true">${VARIANTS[o.v] ? `<filter id="gv${o.v}${o.gold ? 'g' : ''}" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="${VARIANTS[o.v].hue + (o.gold ? 150 : 0)}"/><feColorMatrix type="saturate" values="${VARIANTS[o.v].sat}"/></filter>` : o.gold ? '<filter id="gd" color-interpolation-filters="sRGB"><feColorMatrix type="hueRotate" values="150"/></filter>' : ''}<g${VARIANTS[o.v] ? ` filter="url(#gv${o.v}${o.gold ? 'g' : ''})"` : o.gold ? ' filter="url(#gd)"' : ''}>${back}${art()}${extra}</g></svg>`;
 }
