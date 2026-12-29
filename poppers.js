@@ -15,7 +15,7 @@ const popArt = () => '<img src="legends/80b.webp" alt="" draggable="false" style
 const POPPERS = [
 { id: 80, name: 'Gapeboy Boo', title: 'He Was In There The Whole Time', fruit: 'Genie somebody left in a bottle', type: 'Trippin', alt: 'Geeked', base: [104, 104, 82, 106], rate: .07, glow: '#ff9ac4', lv: 30, sig: { n: 'Head Rush', p: 100, fx: 'spd-', ch: 60 }, odd: { n: 'Funny Smell', t: 'Grimy', p: 80, a: 95, fx: 'sick', ch: 40 },
   pic: 'legends/80.webp', where: 'Not on the street. Manny at the Corner Bodega knows a guy who knows a guy. He only talks business after 4 chains',
-  dex: 'Nine summers in that little bottle. You get three wishes, and he forgets all three. Gets very excited, gets very red, then falls over. Give him a minute.' }
+  dex: 'Nine summers in that little bottle. He used to grant wishes, but somebody before you used them all up. Now he just hangs out and goes through your pockets.' }
 ];
 { const i = ROSTER.findIndex(c => c.legend); ROSTER.splice(i < 0 ? ROSTER.length : i, 0, ...POPPERS); }
 /* toxic: one of a kind and never evolves, same as the two in the sewers */

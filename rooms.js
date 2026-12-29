@@ -154,9 +154,13 @@ function makeRooms(C) {
   /* five minutes of walking later the cap comes off by itself. Everything is saved before anybody talks, so closing the game halfway costs nothing */
   async function popOut() {
     const s = S(), m = C.make(80, clamp(C.topLv(), DEX[80].lv, MAXLV)); s.pop = 0; s.bag.poppers = 0; addMon(m); C.save(true);
-    sfx.rumble(); await say('', ['Your pocket is shaking. The cap on the little bottle is spinning all by itself.', 'POP!']); const un = await C.flash('#ffb48a', calm ? 1 : 260); sfx.catch(); sparkle = performance.now(); un(); const n = DEX[80].name;
-    await sheet('Something came out', `<div style="width:min(100%,400px);margin:0 auto">${sprite(80)}</div><div class="credup"><small>Out of the bottle came</small><b>${n}</b><small>Level ${m.lv}</small></div><p style="margin-top:12px">${DEX[80].dex}</p><p class="note" style="margin-top:8px">${s.party.includes(m) ? 'He joined your squad.' : 'Your squad is full, so he is on your couch.'} There is only one of him.</p>`, 0, 'Hello?');
-    await say(n, ['WOOOOO! Is it hot out here? It is SO hot out here! My face is on FIRE!', 'You carried me for five whole minutes. Nobody has ever carried me for five whole minutes.', 'You get three wishes! The first one is... hold on. Hold on. I have to lie down.']); await say('', ['He fell over. He is fine. He does that.']); const cr = C.rep(700); toast(`${n} is yours. There is no other. +${C.big(cr)} street cred.`, 3600); C.goal(); C.save(true);
+    sfx.rumble(); await say('', ["That smell from that bottle's getting really strong... I feel funny."]); const un = await C.flash('#ffb48a', calm ? 1 : 260); sfx.catch(); sparkle = performance.now(); un(); const n = DEX[80].name;
+    await sheet('Something came out', `<div style="width:min(100%,400px);margin:0 auto">${sprite(80)}</div><div class="credup"><small>Out of the bottle came</small><b>${n}</b><small>Level ${m.lv}</small></div><p class="note" style="margin-top:12px">${s.party.includes(m) ? 'He joined your squad.' : 'Your squad is full, so he is on your couch.'} There is only one of him.</p>`, 0, 'Hello?');
+    /* he stays up on the screen for as long as he is talking */
+    const him = document.createElement('div'); him.innerHTML = sprite(80); him.style.cssText = 'position:absolute;left:50%;top:9%;width:min(58vh,96vw);transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 6px 0 #2a183640)'; $('dlg').prepend(him);
+    await say(n, ['I am the great Gapeboy Boo, and I am here to usually grant wishes.', 'But it seems someone before you has already used up all the wishes, for them and the next person.', "Ehh, I guess I'll just hang out a while.....", 'wait..... you have acid tabs?']);
+    /* takes one if you have one. If you have none it says so anyway, and you get to wonder */
+    if (s.bag.acid > 0) s.bag.acid--; C.save(true); sfx.item(); await say('', [`${n} used one of your acid tabs.`]); him.remove(); const cr = C.rep(700); toast(`${n} is yours. There is no other. +${C.big(cr)} street cred.`, 3600); C.goal(); C.save(true);
   }
 
   /* ---------- every scene, by name ---------- */
