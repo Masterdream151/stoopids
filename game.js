@@ -743,7 +743,7 @@ function chunk(cx, cy) {
 const rows = [...Array(H)].map(() => []); for (const o of objs) rows[o.y].push(o);
 const D4 = [[0, 1], [0, -1], [-1, 0], [1, 0]], P = { t: 1, fx: 0, fy: 0, tail: null, tf: null, step: 0 };
 let held = -1, path = [], last = 0, bumpT = 0, busy = false;
-const npcAt = (x, y) => npcs.find(n => (n.kind === 'legend' ? Math.abs(n.x - x) < 2 && (y === n.y || y === n.y - 1) && legendIn(n.zone) : n.x === x && n.y === y) && !(n.kind === 'gate' && S.ribbons.length >= n.need) && !(n.off && n.off()));
+const npcAt = (x, y) => npcs.find(n => (n.kind === 'legend' ? Math.abs(n.x - x) < 2 && (y === n.y || y === n.y - 1) && legendIn(n.zone) : n.x === x && n.y === y) && !(n.kind === 'gate' && isOpen(n.to)) && !(n.off && n.off()));
 const doorAt = (x, y) => { const b = DOORS[x + ',' + y]; return b ? { kind: 'door', x, y, b } : null; };
 /* tapping anywhere on a building means its door */
 const shopAt = (x, y) => { for (const k in DOORS) { const b = DOORS[k], [dx, dy] = k.split(',').map(Number), l = dx - b.exteriorDoorPos.x + b.facade[0]; if (x >= l && x < l + b.facade[1] && y <= dy && y > dy - 4 && at(x, y) !== PATH) return { x: dx, y: dy }; } return null; };
@@ -865,6 +865,8 @@ async function caller(n) {
   }
   if (S.beat['G' + k]) { await say(b.n, ['You beat me already. Everybody saw it. You just never took what is yours.', 'Go ahead. Take it.']); return takeTurf(k); }
   const l = crewLeft(k); if (l) return say(b.n, [`You do not just walk up to ${b.n}. Get through my people first. ${l === 1 ? 'One is' : l + ' are'} still out there.`, 'Walk around the block. They will find YOU.']);
+  /* she is the last fight in the game, so she wants to see every chain first */
+  if (k === 'hoa' && S.ribbons.length < RIBBON_ORDER.length) return say(b.n, [`Bylaw 8. Nobody challenges the President without all eight chains. You have ${S.ribbons.length}. I counted twice. I LOVE counting.`, `Go bother ${nextBoss().n} in ${inZ(nextBoss().id)}. The meeting is adjourned.`]);
   if (!alive().length) return say(b.n, ['Your squad is laying on the ground. Come back when they are not.']);
   if (await say(b.n, [b.hi], ['Take the turf', 'Not yet']) !== 0) return;
   if (await battle({ foes: b.team.map(([i, v]) => make(i, v)), trainer: b, judge: 1, gang: k, mark: 'G' + k }) !== 'win') return;
@@ -874,6 +876,7 @@ async function takeTurf(k) {
   const G0 = GANGS[k], b = G0.boss; if (owns(k)) return;
   S.beat['T' + k] = S.beat['G' + k] = 1; S.cut[k] = Date.now(); const cr = rep(400 + turfs() * 200), gift = { crumb: ['blunt', 'brass'], sock: ['ski', 'edible'], bingo: ['phone', 'golden'], hoa: ['bail', 'golden'] }[k]; gift.forEach(i => give(i, 2)); for (const c of CREW) if (c.gang === k) goHome(c); chunks.clear(); P.quiet = 0; sfx.catch(); goal(); save(true); await say(b.n, [b.bye]);
   await sheet('You took the turf', `<div class="credup" style="background:${G0.c}"><small>${ZONES[G0.turf].n} belongs to</small><b>YOU</b><small>+${big(cr)} street cred</small></div><div style="width:150px;margin:14px auto"><svg viewBox="-4 -4 108 122" width="150">${ICON[k](1)}</svg></div><h3 class="sec">What that gets you</h3><p>${G0.n} work for you now. Nobody in their colors will start with you anywhere in the city, and your tag is all over the block.</p><p style="margin-top:8px">Come back to ${b.n} to collect your cut. It builds up for an hour, up to ${G0.pay * 60} bread.</p><p style="margin-top:8px">You can wear their colors, and they show up when you use a burner phone.</p><p class="note" style="margin-top:10px">Also in your pockets: ${gift.map(i => '2 ' + ITEMS[i].n.toLowerCase().replace(/([^sy])$/, '$1s')).join(' and ')}.</p>`, 0, 'Run it');
+  if (k === 'hoa' && S.ribbons.length === RIBBON_ORDER.length) await king();
 }
 async function wildFight() { const z = zoneAt(S.x, S.y), wl = PATCHES[PATCH[S.y * W + S.x]] || z.wild, tot = wl.reduce((a, w) => a + w[1], 0); let r = Math.random() * tot, id = wl[0][0]; for (const [i, w] of wl) { if ((r -= w) < 0) { id = i; break; } } await battle({ foes: [make(id, rnd(...z.lv), Math.random() < (TRIP.on() ? SHINY.trip : SHINY.normal) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {})] }); }
 /* the water keeps up with you a little, so nothing in there gets flattened before you can bag it */
@@ -888,15 +891,21 @@ async function fightJudge(n) {
   /* beat them but the chain never made it to you: no rematch, just take it */
   if (!done && S.beat[mark]) { await say(j.n, ['Hold up. You beat me already and you walked off without your chain.', 'I am a lot of things, but I pay up. Here.']); return giveChain(n); }
   if (done) { if (await say(j.n, [n.key === 'towers' ? 'Here to renew the lease? It went up.' : 'You want to run it back? I have been practicing.'], ['Rematch', 'Not now']) !== 0) return; }
+  /* the last three come after the first five, in any order you can get to them */
+  else if (LATE_BOSS[n.key] && S.ribbons.length < 5) return say(j.n, [`I do not get out of bed for less than five chains. You have ${S.ribbons.length}.`, `Go see ${nextBoss().n} in ${inZ(nextBoss().id)}, then come find me.`]);
   else if (await say(j.n, [j.hi], ['I am ready', 'Not yet']) !== 0) return;
   if (!alive().length) return say(j.n, ['Your squad is a mess. Hit the corner store first.']);
   if (await battle({ foes: j.team.map(([i, l]) => make(i, l)), trainer: j, judge: 1, mark: done ? '' : mark }) !== 'win' || done) return;
   await giveChain(n);
 }
+const squadCards = () => `<div class="cards">${S.party.map((m, i) => card(m, i)).join('')}</div>`;
+/* the end of the main story: all eight chains, and President Linda beaten */
+const king = () => sheet('King of the City', `${squadCards()}<p class="sec">The squad that beat ${GANGS.hoa.boss.n}</p><p class="note">All eight chains are yours, and so is Cul-de-Sac Heights. ${turfs() < 4 ? `${4 - turfs()} gang${turfs() === 3 ? ' still has' : 's still have'} turf you could take. ` : 'Every gang in the city works for you. '}${LEGENDS.some(d => !S.beat['L' + d.id]) ? 'There are still legends out there, each hiding way off the road. ' : ''}${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
 async function giveChain(n) {
   const j = JUDGES[n.key]; if (S.ribbons.includes(n.key)) return;
   S.beat['J' + n.key] = 1; S.ribbons.push(n.key); const cr = rep(250); sfx.catch(); goal(); save(true); await say(j.n, [j.bye]); await say('', [`The whole block saw that. You got ${cr} street cred.`]); if (S.ribbons.length === 3 && !swims()) await say('Granny Smoke', ['*your phone buzzes* Baby it is me. Your Granny. I found something in the closet for you.', 'Come by the stoop. Bring a towel.']); toast(atRisk() ? `${j.ribbon} won! Press Back, then Save game, to keep it.` : `${j.ribbon} won!`, atRisk() ? 5000 : 2600);
-  if (n.key === 'towers') await sheet('King of the City', `<div class="cards">${S.party.map((m, i) => card(m, i)).join('')}</div><p class="sec">The squad that beat The Landlord</p><p class="note">All five chains are yours. The Midnight Rooftops and the Old Subway are open. Five legends are still out there, each hiding way off the road. ${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
+  if (n.key === 'towers') await sheet('Five chains down', `${squadCards()}<p class="sec">The squad that beat The Landlord</p><p class="note">Three chains to go, and they get harder. The Midnight Rooftops take 6 chains, the Old Subway takes 7, and Cul-de-Sac Heights takes all 8. Next up is ${JUDGES.junkyard.n} in ${inZ('junkyard')}. ${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
+  if (S.ribbons.length === RIBBON_ORDER.length && owns('hoa')) await king();
 }
 async function starter() {
   let k = 0; const ids = [1, 2, 3], el = $('starter'); el.hidden = false; mode = 'pick';
@@ -922,7 +931,7 @@ async function dig(n) {
   const q = Math.random();
   if (q < .1 && alive().length) { const id = pick([4, 37, 40]); await say('', [`Something in here is already eating. ${DEX[id].name} jumps out!`]); return battle({ foes: [make(id, rnd(...z.lv))] }); }
   if (q < .4) { sfx.miss(); await say('', [pick(JUNK)]); return save(); }
-  if (q < .62) { const b = rnd(6, 17) + S.ribbons.length * 6; S.coins += b; sfx.item(); await say('', [pick([`${b} bread, folded up in a napkin.`, `A pair of jeans with ${b} bread in the pocket.`, `${b} bread. Sticky, but it spends.`])]); return save(); }
+  if (q < .62) { const b = rnd(6, 17) + Math.min(5, S.ribbons.length) * 6; S.coins += b; sfx.item(); await say('', [pick([`${b} bread, folded up in a napkin.`, `A pair of jeans with ${b} bread in the pocket.`, `${b} bread. Sticky, but it spends.`])]); return save(); }
   const k = loot(); sfx.item(); await say('', [`You found ${ITEMS[k].ball || k === 'food' ? 'a ' : ''}${give(k)}! ${ITEMS[k].d}`]); save();
 }
 /* Needles lives in the box. Taking the stash means taking his house. Returns true if the stash is yours */
@@ -936,7 +945,7 @@ async function needles(n) {
   if (r !== 'lose') await say('', ['Needles grabbed the shoebox, climbed back in and walked off sideways. The stash went with him.']); return false;
 }
 async function stash(z, n) {
-  sfx.catch(); const a = loot(), b = loot(a), c = loot(b), bread = rnd(30, 60) + S.ribbons.length * 20, all = [a, b, c, 'acid'], names = [...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return ITEMS[k].n + (n > 1 ? ' x' + n : ''); });
+  sfx.catch(); const a = loot(), b = loot(a), c = loot(b), bread = rnd(30, 60) + Math.min(5, S.ribbons.length) * 20, all = [a, b, c, 'acid'], names = [...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return ITEMS[k].n + (n > 1 ? ' x' + n : ''); });
   if (await say('', ['There is a shoebox taped to the bottom of the can. This is somebody\'s STASH.', `Inside: ${names.join(', ')} and ${bread} bread.`], ['Take all of it', 'Put it back']) !== 0) { S.party.forEach(heal); sfx.heal(); const cr = rep(60 + topLv() * 6); await say('', ['You taped it back up. A voice from an upstairs window says "Respect."', `Somebody sent down plates. Your whole squad is healed, and you got ${cr} street cred.`]); return save(true); }
   if (alive().length && (!S.seen[56] || Math.random() < .5)) { if (!await needles(n || { x: S.x + D4[S.dir][0], y: S.y + D4[S.dir][1] })) return save(true); }
   else if (rank() >= 4 && Math.random() < .25) await say(pick(OWNERS)[0], ['Hey! That is my... oh. It is you. My bad. Take it. Take the box too.']);
@@ -951,7 +960,7 @@ async function talk(n) {
   if (n.kind === 'can') return dig(n); if (n.kind === 'door') return ROOMS.enter(n.b.id); if (n.kind === 'street') { sfx.tap(); return ROOMS.street(n); }
   sfx.tap(); if (n.dir !== undefined && n.kind !== 'judge') n.dir = [1, 0, 3, 2][S.dir];
   if (n.kind === 'nana') {
-    if (!S.party.length) { await say(n.n, ['There you are, baby. The whole city lost its mind. The furniture is walking. A pigeon asked me for rent.', 'We call them Stoopids. You cannot reason with them. You can, however, put them in a bag.', 'I found three on my stoop this morning. Take one. I have a prescription to pick up.']); const id = await starter(); if (!id) return say(n.n, ['Take your time. I am not going anywhere. My hip.']); await say(n.n, [`${DEX[id].name}! That one ate my remote.`, 'Here are 8 black bags and some chips. Walk through the tall weeds to find wild ones.', `Win chains from the five Block Bosses, and fill your Rap Sheet with all ${ROSTER.length}. Big Stoop is on Brownstone Row, northwest of here.`, 'One more thing. Five legends live in this city. If the ground shakes, run. Or do not. You look like you do not listen.']); if (atRisk()) toast('Before you stop playing, press Back, then Save game.', 5000); return; }
+    if (!S.party.length) { await say(n.n, ['There you are, baby. The whole city lost its mind. The furniture is walking. A pigeon asked me for rent.', 'We call them Stoopids. You cannot reason with them. You can, however, put them in a bag.', 'I found three on my stoop this morning. Take one. I have a prescription to pick up.']); const id = await starter(); if (!id) return say(n.n, ['Take your time. I am not going anywhere. My hip.']); await say(n.n, [`${DEX[id].name}! That one ate my remote.`, 'Here are 8 black bags and some chips. Walk through the tall weeds to find wild ones.', `Win chains from the eight Block Bosses, and fill your Rap Sheet with all ${ROSTER.length}. Big Stoop is on Brownstone Row, northwest of here.`, 'One more thing. Five legends live in this city. If the ground shakes, run. Or do not. You look like you do not listen.']); if (atRisk()) toast('Before you stop playing, press Back, then Save game.', 5000); return; }
     if (S.ribbons.length >= 3 && !swims()) return flippers(n);
     if (nCaught() >= ROSTER.length && !S.crown) { S.crown = 1; save(true); sfx.catch(); return say(n.n, ['All ' + ROSTER.length + '? Every single one of those idiots? I need to sit down. I am sitting down. I need to sit down MORE.', 'This crown was mine back in the day. Do not ask what I was queen of. It is yours now.']); }
     S.party.forEach(heal); sfx.heal(); save(true); return say(n.n, [`You found ${nCaught()} of ${ROSTER.length}. Come here, you all look terrible. There. Good as new.`, Math.random() < .6 ? rumour() : pick(['Street beats Drip. Drip beats Trippin. The move buttons tell you what is strong, so read them.', 'Stuck on a boss? Bring the class that beats theirs, and a few bags of chips.', 'The Crumb Boys took over the Bodega Blocks, south of the park. Grown men in orange, fighting over bread. Somebody should take that turf from them.', 'Street cred is everything out here. If they know your name, half the fight is over. Try that Flex button.', 'Check the garbage cans, baby. People in this neighborhood hide everything in the garbage. I would know.', 'Did you use the map yet? You can hop to any place you have been. I wish my knees worked like that.'])]);
@@ -981,10 +990,11 @@ function shop() {
     b.querySelectorAll('[data-k]').forEach(x => x.onclick = () => { const k = x.dataset.k; if (S.coins < price(k)) return; S.coins -= price(k); S.bag[k] = (S.bag[k] || 0) + 1; if (ITEMS[k].ride) S.ride = 1; sfx.item(); up(); save(); }); }, 'Done');
 }
 /* how you get into each area the first time: from where, which way, and how many chains it takes. Must match GATES in world.js */
-const WAYS = { block: ['stoop', 'north', 0], park: ['stoop', 'west', 0], rows: ['block', 'west', 0], market: ['block', 'east', 1], bodega: ['park', 'south', 1], courts: ['rows', 'north', 2], freezer: ['market', 'east', 2], spin: ['bodega', 'east', 2], warehouse: ['market', 'north', 3], towers: ['block', 'north', 4], junkyard: ['warehouse', 'east', 4], bingo: ['spin', 'east', 4], rooftops: ['stoop', 'east', 5], subway: ['rooftops', 'east', 5], hoa: ['bingo', 'east', 5] };
+const WAYS = { block: ['stoop', 'north', 0], park: ['stoop', 'west', 0], rows: ['block', 'west', 0], market: ['block', 'east', 1], bodega: ['park', 'south', 1], courts: ['rows', 'north', 2], freezer: ['market', 'east', 2], spin: ['bodega', 'east', 2], warehouse: ['market', 'north', 3], towers: ['block', 'north', 4], junkyard: ['warehouse', 'east', 4], bingo: ['spin', 'east', 4], rooftops: ['stoop', 'east', 6], subway: ['rooftops', 'east', 7], hoa: ['bingo', 'east', 8] };
 const inZ = id => { const n = ZONES[id].n; return /^The /.test(n) ? 'the ' + n.slice(4) : /(Market|Blocks|Strip)$/.test(n) ? 'the ' + n : n; };
 const wayTo = id => `Go ${WAYS[id][1]} from ${inZ(WAYS[id][0])}.`, chains = n => `${n} chain${n === 1 ? '' : 's'}`;
-const isOpen = id => !WAYS[id] || S.ribbons.length >= WAYS[id][2];
+/* a road you already got through stays open, so nobody loses a place they had when it took fewer chains */
+const isOpen = id => !WAYS[id] || S.ribbons.length >= WAYS[id][2] || !!S.visited[id];
 const owedChain = id => !!S.beat['J' + id] && !S.ribbons.includes(id);
 const nextBoss = () => { const id = RIBBON_ORDER.find(owedChain) || RIBBON_ORDER.find(r => !S.ribbons.includes(r)); return id && { id, owed: owedChain(id), n: JUDGES[id].n, at: `${inZ(id)}, ${WAYS[id][1]} of ${inZ(WAYS[id][0])}` }; };
 /* a closed road says what is behind it, what you really have, and who to go beat */
@@ -1000,6 +1010,7 @@ function goalText() {
   const q = nextBoss(), gift = n >= 3 && !swims();
   if (q) return [z, `${q.owed ? `${q.n} owes you a chain. Go get it in` : `Beat ${q.n} in`} ${q.at}.${gift ? ' Granny Smoke has something for you, too.' : ''}`];
   if (gift) return [z, 'Granny Smoke found something for you. She is by the crossroads at the Stoop.'];
+  if (!owns('hoa')) return [z, `All 8 chains. One fight left: ${GANGS.hoa.boss.n} in Cul-de-Sac Heights, east of the Bingo Strip.`];
   return [z, nCaught() < ROSTER.length ? `Fill the Rap Sheet: ${nCaught()} of ${ROSTER.length} found. ${LEGENDS.filter(d => !S.beat['L' + d.id]).length} legends still loose.` : S.crown ? 'You found them all!' : 'You found them all! Tell Granny Smoke.'];
 }
 const goal = () => { const [a, b] = goalText(); $('goal').hidden = false; const zg = zoneAt(S.x, S.y).gang; $('goal').innerHTML = `<b>${a}</b>${b}${zg && S.party.length ? `<br><span id="gturf" style="background:${owns(zg) ? '#b8f031' : GANGS[zg].c}">${owns(zg) ? 'Your turf' : GANGS[zg].n}</span>` : ''}${S.party.length ? `<span id="gcred">${big(S.cred)} ${zg ? '' : 'street '}cred</span>` : ''}`; };
@@ -1047,7 +1058,7 @@ function frame(now) {
   const man = (spr, x, y, bob) => { if (spr) g.drawImage(spr.c, x * T - ox - T * .06, (y + .94) * T - oy - T * 1.56 * puff(x, y) - bob, T * 1.12, T * 1.12 * 1.55 * .9 * puff(x, y)); };
   for (const s of sacks) if (!S.got[s.key] && s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1) L1.push([s.y - .1, () => { const a = s.pic ? lazy('sw_' + s.pic, q => raster(q, wrap(SART[s.pic][2](), 1, 1), 1, 1)) : SPR.sack; if (a) g.drawImage(a.c, s.x * T - ox, s.y * T - oy - Math.abs(Math.sin(now / 420 + s.x)) * 3, T, T); if (s.pic) glint((s.x + .8) * T - ox, (s.y + .2) * T - oy, T * .26 * (.62 + .38 * Math.sin(now / 340))); }]);
   for (const n of npcs) { if (n.x < x0 - 1 || n.x > x1 + 2 || n.y < y0 - 1 || n.y > y1 + 3) continue;
-    if (n.kind === 'gate') { if (n.first && S.ribbons.length < n.need) { const s = SPR[n.v ? 'gatev' : 'gate']; L1.push([n.y + (n.v ? 2.1 : 0), () => n.v ? g.drawImage(s.c, (n.x - .1) * T - ox, (n.y - .55) * T - oy, T * 1.2, T * 2.9) : g.drawImage(s.c, n.x * T - ox, (n.y - .25) * T - oy, T * 2, T * 1.3)]); } continue; }
+    if (n.kind === 'gate') { if (n.first && !isOpen(n.to)) { const s = SPR[n.v ? 'gatev' : 'gate']; L1.push([n.y + (n.v ? 2.1 : 0), () => n.v ? g.drawImage(s.c, (n.x - .1) * T - ox, (n.y - .55) * T - oy, T * 1.2, T * 2.9) : g.drawImage(s.c, n.x * T - ox, (n.y - .25) * T - oy, T * 2, T * 1.3)]); } continue; }
     if (n.kind === 'legend') { const id = legendIn(n.zone); if (id) { const s = critSpr({ id, lv: 1 }), d = DEX[id]; L1.push([n.y, () => { const b = Math.sin(now / 620) * T * .07, X = (n.x + .5) * T - ox, Y = (n.y + 1) * T - oy, R0 = T * (2.5 + Math.sin(now / 500) * .15), gr = g.createRadialGradient(X, Y - T * 1.6, 0, X, Y - T * 1.6, R0); gr.addColorStop(0, d.glow + 'aa'); gr.addColorStop(1, d.glow + '00'); g.fillStyle = gr; g.fillRect(X - R0, Y - T * 1.6 - R0, R0 * 2, R0 * 2); if (s) g.drawImage(s.c, X - T * 2.1, Y - T * 3.95 - b, T * 4.2, T * 4.2); }]); } continue; }
     if (n.kind === 'gang') { drawGang(n, now, ox, oy, L1, man, crop); continue; }
     if (n.hidden) continue; const spr = manSpr(n.look, n.dir, 0); L1.push([n.y, () => { man(spr, n.x, n.y, Math.sin(now / 500 + n.x) * 1); crop(n.x, n.y); if (n.alert || n.kind === 'trainer' && !S.beat[n.key] || n.kind === 'judge' && !S.ribbons.includes(n.key) || n.kind === 'caller' && !owns(n.gang) || n.kind === 'nana' && (!S.party.length || S.ribbons.length >= 3 && !swims()) || n.kind === 'street' && n.ev.kind === 'nosey' && !ROOMS.done(n.ev)) { const bx = (n.x + .5) * T - ox, by = (n.y - .78) * T - oy - Math.abs(Math.sin(now / 260)) * 5, k = n.alert ? 1.5 : 1; g.fillStyle = K; g.beginPath(); g.arc(bx, by, 11.5 * k, 0, 7); g.fill(); g.fillStyle = n.kind === 'judge' || n.kind === 'nana' ? '#ffcf33' : n.kind === 'caller' ? GANGS[n.gang].c : '#ff3d6a'; g.beginPath(); g.arc(bx, by, 9 * k, 0, 7); g.fill(); g.fillStyle = n.kind === 'judge' || n.kind === 'nana' ? K : '#fff'; g.beginPath(); g.roundRect(bx - 1.7 * k, by - 5.5 * k, 3.4 * k, 6.5 * k, 1.5); g.roundRect(bx - 1.7 * k, by + 2.4 * k, 3.4 * k, 3.4 * k, 1.5); g.fill(); } }]); }

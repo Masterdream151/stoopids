@@ -48,8 +48,8 @@ const zoneAt = (x, y) => ZGRID[(y / ZH | 0) * GX + (x / ZW | 0)];
 
 /* gates between areas, opened by chains */
 const CX = 14, CY = 11; /* where roads cross inside every area */
-const GATES = [['market', 'l', 1], ['courts', 'b', 2], ['freezer', 'l', 2], ['warehouse', 'b', 3], ['towers', 'b', 4], ['junkyard', 'l', 4], ['rooftops', 'l', 5], ['subway', 'l', 5], ['park', 'b', 1], ['spin', 'l', 2], ['bingo', 'l', 4], ['hoa', 'l', 5]]
-  .map(([id, side, need]) => { const z = ZONES[id], v = side === 'l' ? 1 : 0; return { at: v ? [z.gx * ZW, z.gy * ZH + CY] : [z.gx * ZW + CX, z.gy * ZH + ZH - 1], v, need }; });
+const GATES = [['market', 'l', 1], ['courts', 'b', 2], ['freezer', 'l', 2], ['warehouse', 'b', 3], ['towers', 'b', 4], ['junkyard', 'l', 4], ['rooftops', 'l', 6], ['subway', 'l', 7], ['park', 'b', 1], ['spin', 'l', 2], ['bingo', 'l', 4], ['hoa', 'l', 8]]
+  .map(([id, side, need]) => { const z = ZONES[id], v = side === 'l' ? 1 : 0; return { at: v ? [z.gx * ZW, z.gy * ZH + CY] : [z.gx * ZW + CX, z.gy * ZH + ZH - 1], v, need, to: id }; });
 
 const LOOKS = {
   you:    { skin: '#c98e62', hair: '#2a1836', shirt: '#7a3fc0', pants: '#2f3f58', hat: 'back', hatc: '#e0452f' },
@@ -64,7 +64,10 @@ const LOOKS = {
   bossB:  { skin: '#f0b98d', hair: '#7a3b1e', shirt: '#d9a510', pants: '#2a1836', hat: 'cap', hatc: '#fffaf0', gold: 1, shades: 1 },
   bossC:  { skin: '#b97a4d', hair: '#d8d0e0', shirt: '#8a5fd6', pants: '#fffaf0', hat: 'sweat', gold: 1 },
   bossD:  { skin: '#e8b48c', hair: '#ff3dc0', shirt: '#2a1836', pants: '#e0409a', hat: 'phones', gold: 1, shades: 1 },
-  bossE:  { skin: '#f0c8a8', hair: '#a8a0b0', shirt: '#4a4f66', pants: '#31354a', hat: 'top', hatc: '#2a1836', gold: 1 }
+  bossE:  { skin: '#f0c8a8', hair: '#a8a0b0', shirt: '#4a4f66', pants: '#31354a', hat: 'top', hatc: '#2a1836', gold: 1 },
+  bossF:  { skin: '#e0a878', hair: '#8a3a1e', shirt: '#2f6f8a', pants: '#3a3448', hat: 'cap', hatc: '#ff7a2a', gold: 1, shades: 1 },
+  bossG:  { skin: '#7a4a30', hair: '#e8e4ee', shirt: '#4aa63c', pants: '#e2cfa2', hat: 'beanie', hatc: '#ffcf33', gold: 1 },
+  bossH:  { skin: '#d99f6c', hair: '#2a1a20', shirt: '#f08a1e', pants: '#2a4a5a', hat: 'band', gold: 1 }
 };
 
 const TRAINERS = {
@@ -126,9 +129,21 @@ const JUDGES = {
   market: { n: 'Lil Receipt', type: 'Drip', next: 'courts', look: 'bossB', ribbon: 'Receipt Chain', c: '#d9a510', team: [[36, 19], [35, 21], [34, 23]], hi: 'You owe me four bread from second grade. I have it in WRITING. I run Drip, so Street and Grimy make me itch.', bye: 'I am writing this down. The Receipt Chain opens The Courts, north of Brownstone Row. Cold Storage too, if you own a coat.' },
   courts: { n: 'Unc', type: 'Faded', next: 'warehouse', look: 'bossC', ribbon: 'Almost Pro Chain', c: '#8a5fd6', team: [[28, 25], [29, 27], [31, 29]], hi: 'If it was not for my knee, I would be on TV right now. I run Faded. Geeked and Munchies types make my knee act up.', bye: 'It was the knee. The Almost Pro Chain opens Warehouse Row, north of the Flea Market.' },
   warehouse: { n: 'DJ Noise Complaint', type: 'Trippin', next: 'towers', look: 'bossD', ribbon: 'Bass Chain', c: '#e0409a', team: [[23, 30], [22, 31], [25, 32], [27, 34]], hi: 'The cops know my name, my address and my set list. I run Trippin. Faded types kill the vibe, and Drip out-shines my lights.', bye: 'That was the drop. The Bass Chain opens Landlord Towers, north of Main Block. The Junkyard too.' },
-  towers: { n: 'The Landlord', type: 'Grimy', next: 'rooftops', look: 'bossE', ribbon: 'Master Keychain', c: '#6a7090', team: [[59, 37], [37, 37], [40, 37], [39, 37], [51, 38], [38, 39]], hi: 'The heat is a "you" problem. The leak is a "you" problem. I am about to be a "you" problem. I run Grimy. Roaches, rats, leaks, one dumpster fire. They all pay on time.', bye: 'Fine. I will fix the heat. In spring. The Master Keychain opens the Midnight Rooftops and the Old Subway under them. And watch yourself. Five legends live in my buildings, and none of them pay rent.' }
+  towers: { n: 'The Landlord', type: 'Grimy', next: 'rooftops', look: 'bossE', ribbon: 'Master Keychain', c: '#6a7090', team: [[59, 37], [37, 37], [40, 37], [39, 37], [51, 38], [38, 39]], hi: 'The heat is a "you" problem. The leak is a "you" problem. I am about to be a "you" problem. I run Grimy. Roaches, rats, leaks, one dumpster fire. They all pay on time.', bye: 'Fine. I will fix the heat. In spring. That is five chains. My rooftops take six. Catalytic Carl has the next one, in the Junkyard, and he owes me for a muffler. And watch yourself. Five legends live in my buildings, and none of them pay rent.' },
+  /* the last three chains. Same rules as the first five: one type each, set levels */
+  junkyard: { n: 'Catalytic Carl', type: 'Geeked', next: 'rooftops', look: 'bossF', ribbon: 'Hubcap Chain', c: '#1fa9d8', team: [[13, 41], [58, 42], [10, 42], [54, 42], [12, 43], [12, 43]], hi: 'I been up since Tuesday. Which Tuesday? EXACTLY. I can have a catalytic converter off in eleven seconds. I run Geeked. Stoned types slow me down, and Drip makes me want to steal the Drip.', bye: 'Okay. Okay. Okay. Okay. Take the Hubcap Chain, it is off a very nice car. Six chains opens the Midnight Rooftops, east of The Stoop. If anybody asks, I was asleep.' },
+  rooftops: { n: 'Cloud Nine Clarence', type: 'Stoned', next: 'subway', look: 'bossG', ribbon: 'Cloud Nine Chain', c: '#4aa63c', team: [[18, 41], [15, 42], [17, 42], [46, 43], [21, 43], [1, 44]], hi: 'I came up here for some air in 1998. Still working on it. I run Stoned. Trippin types freak me out, and Munchies... man, do not even SAY Munchies.', bye: 'Whoa. Did we start yet? Oh. We finished. Take the Cloud Nine Chain. Seven chains opens the Old Subway. It is that way. Or down. It is down.' },
+  subway: { n: 'Hot Lunch Lou', type: 'Munchies', next: 'hoa', look: 'bossH', ribbon: 'Third Rail Chain', c: '#f08a1e', team: [[33, 47], [64, 47], [32, 48], [64, 48], [53, 49], [3, 50]], hi: 'Yes, that is fish. Yes, I microwaved it. Yes, the doors are closed and we are stuck between stations. I run Munchies. Street and Grimy types ruin my appetite.', bye: 'You made me drop my fish. Take the Third Rail Chain. That is all eight. Cul-de-Sac Heights is open now, east of the Bingo Strip, and President Linda is waiting on you. She does NOT allow fish.' }
 };
-const RIBBON_ORDER = ['rows', 'market', 'courts', 'warehouse', 'towers'];
+const RIBBON_ORDER = ['rows', 'market', 'courts', 'warehouse', 'towers', 'junkyard', 'rooftops', 'subway'];
+
+/* where the last three Block Bosses stand, counted inside their area: the boss's own tile, then the path out to the road.
+   They get stamped on after everything else is placed, so nothing that was already in the area moves */
+const LATE_BOSS = {
+  junkyard: { at: [4, 16], path: [[3, 17], [4, 17], [5, 17], [6, 17], [7, 17], [8, 17]] },
+  rooftops: { at: [9, 6], path: [[8, 7], [9, 7], [10, 7], [9, 8]] },
+  subway:   { at: [8, 16], path: [[7, 17], [8, 17], [9, 17]] }
+};
 
 /* ---------- map builder (same map every time) ---------- */
 const hash = (x, y, s = 0) => { let h = Math.imul(x + 374761, 668265263) ^ Math.imul(y + 1274126, 374761393) ^ Math.imul(s + 97, 2246822519); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -168,7 +183,7 @@ const put = (x, y, v) => { map[y * W + x] = v; };
     clear(16, 5, 5, 5); road(18, 8, cx, cy, 0);
     if (!blds.some(b => b.replaces === 'stand')) { block(17, 6, 3, 2); objs.push({ x: ox + 17, y: oy + 7, k: 'stand', w: 3, h: 3 }); npcs.push({ kind: 'stand', x: ox + 18, y: oy + 7, zone: z.id, hidden: 1 }); }
     z.home = [ox + 18, oy + 8];
-    if (JUDGES[z.id]) {
+    if (JUDGES[z.id] && !LATE_BOSS[z.id]) {
       clear(2, 2, 6, 5); road(4, 5, cx, cy, 1.5); block(3, 2, 3, 2); put(ox + 4, oy + 4, GROUND); clear(3, 5, 3, 2, PATH);
       objs.push({ x: ox + 3, y: oy + 3, k: 'tent', w: 3, h: 3, c: JUDGES[z.id].c });
       npcs.push({ kind: 'judge', key: z.id, x: ox + 4, y: oy + 4, dir: 0, look: JUDGES[z.id].look });
@@ -221,7 +236,7 @@ const put = (x, y, v) => { map[y * W + x] = v; };
       z.lair = [ox + lx, oy + ly]; npcs.push({ kind: 'legend', zone: z.id, x: ox + lx, y: oy + ly });
     }
   }
-  for (const g of GATES) for (let i = 0; i < 2; i++) { const x = g.at[0] + (g.v ? 0 : i), y = g.at[1] + (g.v ? i : 0); put(x, y, GATE); npcs.push({ kind: 'gate', x, y, need: g.need, hidden: 1, first: !i, v: g.v }); }
+  for (const g of GATES) for (let i = 0; i < 2; i++) { const x = g.at[0] + (g.v ? 0 : i), y = g.at[1] + (g.v ? i : 0); put(x, y, GATE); npcs.push({ kind: 'gate', x, y, need: g.need, to: g.to, hidden: 1, first: !i, v: g.v }); }
   /* people stand beside the road and face it */
   const D = [[0, 1], [0, -1], [-1, 0], [1, 0]], walk = (x, y) => [GROUND, PATH, CROP, FLOWER].includes(at(x, y)) && !npcs.some(n => n.x === x && n.y === y);
   for (const zid in TRAINERS) {
@@ -260,6 +275,12 @@ const put = (x, y, v) => { map[y * W + x] = v; };
     const ox = z.gx * ZW, oy = z.gy * ZH, list = []; for (let y = oy; y < oy + ZH; y++) for (let x = ox; x < ox + ZW; x++) { if (at(x, y) !== CROP || PATCH[k(x, y)] || !seen.has(k(x, y))) continue; const cells = [[x, y]], id = PATCHES.length; PATCHES.push(null); PATCH[k(x, y)] = id; for (let i = 0; i < cells.length; i++) for (const [a, b] of D) { const X = cells[i][0] + a, Y = cells[i][1] + b; if (X >= ox && Y >= oy && X < ox + ZW && Y < oy + ZH && at(X, Y) === CROP && !PATCH[k(X, Y)]) { PATCH[k(X, Y)] = id; cells.push([X, Y]); } } list.push({ id, n: cells.length }); }
     list.sort((a, b) => b.n - a.n); const common = z.wild.filter(q => q[1] >= 1).sort((a, b) => hash(a[0], z.gx, z.gy) - hash(b[0], z.gx, z.gy)), rare = z.wild.filter(q => q[1] < 1), L = common.length, per = list.length * 2 < L ? Math.ceil(L / list.length) : 2 + (list.length < 5);
     list.forEach((p, i) => { const s = new Set(); for (let j = 0; j < Math.min(per, L); j++) s.add(common[(i * per + j) % L]); PATCHES[p.id] = [...s]; }); if (rare.length) PATCHES[list[Math.min(1, list.length - 1)].id].push(...rare);
+  }
+  for (const id in LATE_BOSS) {
+    const z = ZONES[id], ox = z.gx * ZW, oy = z.gy * ZH, j = JUDGES[id], [bx, by] = LATE_BOSS[id].at, set = (x, y, v, open) => { put(ox + x, oy + y, v); PATCH[k(ox + x, oy + y)] = 0; seen[open ? 'add' : 'delete'](k(ox + x, oy + y)); };
+    for (let b = 1; b < 3; b++) for (let a = -1; a < 2; a++) set(bx + a, by - b, SOLID);
+    for (const a of [-1, 1]) if (at(ox + bx + a, oy + by) === WALL) set(bx + a, by, GROUND, 1); set(bx, by, GROUND); for (const [x, y] of LATE_BOSS[id].path) set(x, y, PATH, 1);
+    objs.push({ x: ox + bx - 1, y: oy + by - 1, k: 'tent', w: 3, h: 3, c: j.c }); npcs.push({ kind: 'judge', key: id, x: ox + bx, y: oy + by, dir: 0, look: j.look });
   }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === WALL) { const a = x % ZW, b = y % ZH, rim = !a || !b || a === ZW - 1 || b === ZH - 1; const zi = zoneAt(x, y).id, near = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => self.REACH.has((y + b) * W + x + a)); let v = Math.floor(hash(x, y, 12) * (rim ? 3 : 2)), can = 0;
     /* some scenery is a garbage can you can dig through; the rest is never drawn as one */
