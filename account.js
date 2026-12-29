@@ -34,15 +34,15 @@
     };
     /* once you log in, your guest line goes away so you are not on there twice */
     const dropGuest = async () => { if (!gh) return; const t = await gtoken(); if (t) { await call(RK(gh.uid), { method: 'DELETE', headers: { Authorization: 'Bearer ' + t } }); await auth('delete', { idToken: t }).catch(() => {}); } gh = null; gtok = ''; gkeep(); };
-    /* `at` is seconds, then three digits for bagged and three for shiny. The first rules take any whole number there,
+    /* `at` is seconds, then one digit for the rank, two for bagged and three for shiny. The first rules take any whole number there,
        so all three boards work whichever rules are published. The separate fields are only needed past 50 players. */
-    const packAt = (g, s) => Math.floor(Date.now() / 1000) * 1e6 + Math.min(999, g) * 1000 + Math.min(999, s), unAt = a => a > 1e15 ? { bagged: Math.floor(a / 1000) % 1000, shiny: a % 1000 } : { bagged: 0, shiny: 0 };
+    const packAt = (g, s, r) => Math.floor(Date.now() / 1000) * 1e6 + (Math.min(9, r || 0) * 100 + Math.min(99, g)) * 1000 + Math.min(999, s), unAt = a => a > 1e15 ? { rank: Math.floor(a / 1e5) % 10, bagged: Math.floor(a / 1000) % 100, shiny: a % 1000 } : { rank: 0, bagged: 0, shiny: 0 };
     let thin = false;
     self.BOARD = {
       get id() { return me?.uid || gh?.uid || ''; },
-      async post({ name, cred, bagged, shiny }) {
+      async post({ name, cred, bagged, shiny, rank }) {
         const mine = !!me, t = mine ? await token() : await gtoken(1), id = mine ? me?.uid : gh?.uid; if (!id) return;
-        const int = v => ({ integerValue: String(v) }), base = { name: { stringValue: name }, cred: int(cred), at: int(packAt(bagged, shiny)) }, put = fields => call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields }) });
+        const int = v => ({ integerValue: String(v) }), base = { name: { stringValue: name }, cred: int(cred), at: int(packAt(bagged, shiny, rank)) }, put = fields => call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields }) });
         if (!thin) try { await put({ ...base, bagged: int(bagged), shiny: int(shiny) }); } catch (e) { if (e.code !== 'PERMISSION_DENIED') throw e; await put(base); thin = true; } else await put(base);
         if (mine) dropGuest().catch(() => {});
       },

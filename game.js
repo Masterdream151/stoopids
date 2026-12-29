@@ -47,25 +47,35 @@ const ITEMS = {
 const SHELF = { snack: 'Bags and snacks', smoke: 'Behind the counter', truck: 'Fell off a truck' };
 
 /* ---------- state ---------- */
-const fresh = () => ({ v: 1, mv: MAPV, lair: {}, x: ZONES.stoop.start[0], y: ZONES.stoop.start[1], dir: 1, party: [], box: [], bag: { basket: 0, food: 0 }, coins: 120, ribbons: [], beat: {}, got: {}, seen: {}, caught: {}, forms: {}, visited: { stoop: 1 }, home: 'stoop', mute: false, music: true, cred: 0, low: 0, ride: 0, dry: 0, dug: {}, cut: {}, wear: '', mugs: [], busts: 0, crate: 0, hair: 0, ev: {}, at: 0 });
+const fresh = () => ({ v: 1, mv: MAPV, lair: {}, x: ZONES.stoop.start[0], y: ZONES.stoop.start[1], dir: 1, party: [], box: [], bag: { basket: 0, food: 0 }, coins: 120, ribbons: [], beat: {}, got: {}, seen: {}, caught: {}, forms: {}, visited: { stoop: 1 }, home: 'stoop', mute: false, music: true, cred: 0, rk: 0, step: 0, low: 0, ride: 0, dry: 0, dug: {}, cut: {}, wear: '', mugs: [], busts: 0, crate: 0, hair: 0, ev: {}, at: 0 });
 const REFILL = 5 * 60 * 1000;
 /* Street cred. Whatever your fighter earns levels it up, and the same number goes on your own name.
    Your total sets your rank, and every rank keeps the perks below it. */
+/* step: how often you get a little something on the way to the next one, so there is always something close */
 const RANKS = [
-  { n: 'Nobody', at: 0, perk: 'You can Flex in a fight, if you hit hard enough to back it up.' },
-  { n: 'Somebody\'s Cousin', at: 400, perk: '10% off at every corner store.', off: .1 },
-  { n: 'Known Around Here', at: 1800, perk: 'Nobody tries to stop you. Run always works.' },
-  { n: 'Block Famous', at: 5000, perk: '25% more bread from every fight.' },
-  { n: 'Respected', at: 11000, perk: '20% off, and most stash owners let it slide.', off: .2 },
-  { n: 'Untouchable', at: 22000, perk: 'Your first Flex in a fight also drops their attack and defense, if it works.' },
-  { n: 'Neighborhood Myth', at: 45000, perk: '30% off, and wild ones ask to join you way more.', off: .3 }
+  { n: 'Nobody', at: 0, step: 600, perk: 'You can Flex in a fight, if you hit hard enough to back it up.' },
+  { n: 'Somebody\'s Cousin', at: 600, step: 600, perk: '10% off at every corner store.', off: .1, gifts: ['food', 'mint', 'basket'] },
+  { n: 'Known Around Here', at: 3000, step: 1000, perk: 'Nobody tries to stop you. Run always works.', gifts: ['food', 'picnic', 'mint', 'revive'] },
+  { n: 'Block Famous', at: 10000, step: 2000, perk: '25% more bread from every fight.', gifts: ['blunt', 'picnic', 'revive', 'feed'] },
+  { n: 'Respected', at: 30000, step: 4500, perk: '20% off, and most stash owners let it slide.', off: .2, gifts: ['blunt', 'golden', 'revive', 'brass', 'feed'] },
+  { n: 'Untouchable', at: 75000, step: 7500, perk: 'Your first Flex in a fight also drops their attack and defense, if it works.', gifts: ['golden', 'bec', 'revive', 'bail', 'blunt'] },
+  { n: 'Neighborhood Myth', at: 150000, step: 20000, perk: '30% off, and wild ones ask to join you way more.', off: .3, gifts: ['golden', 'bec', 'phone', 'protein', 'revive'] },
+  { n: 'Painted On The Wall', at: 350000, step: 27500, perk: 'Your bench learns by watching. The ones who did not fight get 20% instead of 10%.', gifts: ['golden', 'protein', 'bec', 'biohaz', 'bail'] },
+  { n: 'Citywide Problem', at: 900000, step: 27500, perk: 'Every bag you throw works 15% better.', gifts: ['biohaz', 'protein', 'bec', 'golden', 'phone'] },
+  { n: 'The Reason There Are Rules', at: 2000000, step: 50000, perk: 'Shiny ones show up half again as often.', gifts: ['biohaz', 'protein', 'golden', 'bec', 'protein'] }
 ];
-const rankOf = c => RANKS.reduce((r, q, i) => c >= q.at ? i : r, 0), rank = () => rankOf(S.cred), big = n => n.toLocaleString('en-US');
+/* ranks used to take less. Whatever you got to back then is yours for good */
+const OLD_AT = [0, 400, 1800, 5000, 11000, 22000, 45000], oldRank = c => OLD_AT.reduce((r, a, i) => c >= a ? i : r, 0), oldNeed = lv => Math.floor(8 * Math.pow(lv, 1.2));
+const rankOf = c => RANKS.reduce((r, q, i) => c >= q.at ? i : r, 0), rank = () => Math.max(rankOf(S.cred), S.rk || 0), big = n => n.toLocaleString('en-US');
+/* every step you ever passed, counted from the very start, and how far the next one is */
+const stepsIn = i => Math.ceil((RANKS[i + 1].at - RANKS[i].at) / RANKS[i].step);
+const stepOf = c => { const r = rankOf(c); let n = Math.floor((c - RANKS[r].at) / RANKS[r].step); for (let i = 0; i < r; i++) n += stepsIn(i); return n; };
+const nextStep = c => { const r = rankOf(c), q = RANKS[r], from = q.at + Math.floor((c - q.at) / q.step) * q.step, to = Math.min(from + q.step, RANKS[r + 1]?.at ?? Infinity); return { from, to, left: to - c, pct: (c - from) / (to - from) * 100 }; };
 const price = k => { let off = 0; for (let i = 0; i <= rank(); i++) off = RANKS[i].off || off; return Math.max(5, Math.round(ITEMS[k].cost * (1 - off) / 5) * 5); };
 const topLv = () => Math.max(1, ...S.party.map(m => m.lv));
-const rep = n => { n = Math.round(n); S.cred += n; return n; };
+const rep = n => { n = Math.round(n); S.cred += n; S.rk = Math.max(S.rk || 0, rankOf(S.cred)); return n; };
 /* losing face costs cred, but never a rank you already earned */
-const lose = n => { const a = Math.min(Math.round(n), S.cred - RANKS[rank()].at); S.cred -= a; return a; };
+const lose = n => { const a = Math.max(0, Math.min(Math.round(n), S.cred - RANKS[rankOf(S.cred)].at)); S.cred -= a; return a; };
 let S = fresh(), mode = 'title';
 
 /* ---------- monster maths ---------- */
@@ -74,7 +84,8 @@ const stageOf = m => DEX[m.id].legend || DEX[m.id].toxic ? 0 : DEX[m.id].evo ? D
 const form = m => formOf(m.id, stageOf(m));
 const grown = m => { const e = DEX[m.id].evo; return e ? e.length === 1 ? [1, 1.18][stageOf(m)] : [1, 1.18, 1.3][stageOf(m)] : [1, 1.08, 1.16][stageOf(m)]; };
 const stat = (m, i) => { const b = DEX[m.id].base[i], k = grown(m) * (VARIANTS[m.v]?.k[i] || 1); return Math.floor((2 * b * m.lv / 100 + (i ? 5 : m.lv + 10)) * k); };
-const maxhp = m => stat(m, 0), need = lv => Math.floor(8 * Math.pow(lv, 1.2));
+const maxhp = m => stat(m, 0), /* about 2 fights your own size to level up early, 3 in the twenties, 4 at forty */
+  need = lv => Math.floor(15 * Math.pow(lv, 1.2) * (1 + .25 * Math.pow(lv / 50, 3)));
 const known = m => [...new Set(learnset(m.id).filter(([l]) => l <= m.lv).map(x => x[1]))];
 const pow = v => v.p * (v.hits || 1) * (v.fx === 'low' ? 1.5 : v.fx === 'backfire' ? .7 : v.fx === 'delay' ? .65 : 1) * Math.min(v.a, 100) / 100;
 function bestMoves(id, lv) {
@@ -115,7 +126,10 @@ async function push() {
   try { await cloud.set({ json: JSON.stringify(S), at: S.at }); cloudOk = true; fails = 0; if (self.ACCOUNT) agree(sent); if (again) queueMicrotask(push); } catch (e) { dirty = true; if (self.ACCOUNT) await acctTrouble(e); else if (++fails > 3 && !cloudOk) cloudReady = false; } writing = false;
 }
 const readLocal = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.party && s.party.length ? s : null; } catch (e) { return null; } };
-const adopt = s => { const old = s.mv !== MAPV; S = Object.assign(fresh(), s); if (old) { S.mv = MAPV; [S.x, S.y] = (ZONES[S.home] || ZONES.stoop).home; S.dir = 0; } S.lair = { ...S.lair }; S.party = S.party.filter(m => DEX[m.id]); S.box = S.box.filter(m => DEX[m.id]); for (const m of [...S.party, ...S.box]) m.hp = clamp(m.hp, 0, maxhp(m)); for (const m of S.box) { m.f = stageOf(m); markForm(m); } if (S.alias) setAlias(S.alias); };
+const adopt = s => { const old = s.mv !== MAPV; S = Object.assign(fresh(), s);
+  /* a game from before ranks took more: keep the rank, and keep every Stoopid just as close to its next level */
+  if (s.rk === undefined) { S.rk = Math.max(oldRank(S.cred), rankOf(S.cred)); S.step = stepOf(S.cred); for (const m of [...S.party, ...S.box]) if (DEX[m.id]) m.xp = Math.min(Math.floor((m.xp || 0) * need(m.lv) / oldNeed(m.lv)), need(m.lv) - 1); }
+  if (old) { S.mv = MAPV; [S.x, S.y] = (ZONES[S.home] || ZONES.stoop).home; S.dir = 0; } S.lair = { ...S.lair }; S.party = S.party.filter(m => DEX[m.id]); S.box = S.box.filter(m => DEX[m.id]); for (const m of [...S.party, ...S.box]) m.hp = clamp(m.hp, 0, maxhp(m)); for (const m of S.box) { m.f = stageOf(m); markForm(m); } if (S.alias) setAlias(S.alias); };
 /* ---------- street names and RANKINGS, on your own website only: see BOARD in account.js ---------- */
 const NAMEMAX = 16, tidyName = n => String(n ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} .,'!?$&*_+-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAMEMAX).trim();
 /* cursing is fine, slurs are not */
@@ -127,9 +141,9 @@ let nameSaid = 0, posted = '', postAt = 0, posting = false;
 const nBagged = () => ROSTER.filter(c => S.caught[c.id]).length, nShiny = () => new Set([...S.party, ...S.box].filter(m => m.gold).map(m => m.id)).size;
 /* puts your line on the RANKINGS. Quiet unless it is told to be loud; true once it is up there */
 async function rankMe(now, loud) {
-  if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), bagged = nBagged(), shiny = nShiny(), k = () => [BOARD.id, name, cred, bagged, shiny].join('|');
+  if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), bagged = nBagged(), shiny = nShiny(), rk = rank(), k = () => [BOARD.id, name, cred, bagged, shiny, rk].join('|');
   if (posted === k()) return true; if (!now && Date.now() - postAt < 60000) return false; posting = true; postAt = Date.now(); let err = null;
-  try { await BOARD.post({ name, cred, bagged, shiny }); posted = k(); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
+  try { await BOARD.post({ name, cred, bagged, shiny, rank: rk }); posted = k(); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
 }
 const boardSay = e => e.code === 'OFFLINE' ? e.message : 'RANKINGS are not open yet. They are coming soon.';
 /* asks for a street name; true once there is one */
@@ -160,7 +174,7 @@ async function rankings() {
       const rows = q.k === 'cred' ? T : T.filter(r => r.n > 0), at = rows.findIndex(r => r.id === BOARD.id);
       if (!rows.length) { L.append(el('p', '', q.k === 'shiny' ? 'Nobody has bagged a shiny one yet. Be the first.' : 'Nobody is on here yet. Be the first.')); return; }
       const ol = el('ol', 'lb'); let place = 0, last = -1;
-      rows.forEach((r, i) => { const c = Number.isFinite(r.n) ? Math.max(0, r.n) : 0; if (c !== last) { place = i + 1; last = c; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === at ? ' lbu' : '')), t = tidyName(r.name), m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === at ? 'You, ' : '') + RANKS[rankOf(Math.max(0, r.cred || 0))].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', (q.k === 'shiny' ? '\u2605 ' : '') + (q.of ? `${Math.min(c, ROSTER.length)}/${ROSTER.length}` : big(c)))); ol.append(li); }); L.append(ol);
+      rows.forEach((r, i) => { const c = Number.isFinite(r.n) ? Math.max(0, r.n) : 0; if (c !== last) { place = i + 1; last = c; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === at ? ' lbu' : '')), t = tidyName(r.name), m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === at ? 'You, ' : '') + RANKS[r.rank ? Math.max(clamp(r.rank, 0, RANKS.length - 1), rankOf(r.cred)) : (r.cred || 0) < RANKS[1].at ? 0 : Math.max(oldRank(r.cred), rankOf(r.cred))].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', (q.k === 'shiny' ? '\u2605 ' : '') + (q.of ? `${Math.min(c, ROSTER.length)}/${ROSTER.length}` : big(c)))); ol.append(li); }); L.append(ol);
       if (at < 0 && name && rows.length >= 50) L.append(el('p', 'note', `You need more than ${big(rows[rows.length - 1].n)} ${q.u} to get on here.`));
     };
     const turn = (ms = TURN) => { clearTimeout(timer); if (!live) return; const bar = tabs[boardAt].querySelector('i'); bar.getAnimations?.().forEach(a => a.cancel()); if (ms === TURN) bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, fill: 'forwards' }); timer = setTimeout(() => { if (document.hidden) return turn(); show((boardAt + 1) % BOARDS.length); }, ms); };
@@ -257,11 +271,11 @@ async function readCode(text) {
 function cleanSave(o) {
   if (!o || !Array.isArray(o.party)) return null; const num = (v, a, b, d = a) => Number.isFinite(+v) && v !== null ? clamp(Math.floor(+v), a, b) : d, f = fresh(), own = (t, k) => Object.prototype.hasOwnProperty.call(t, k);
   const flags = v => Object.fromEntries(Object.keys(v || {}).filter(k => /^[\w.:,-]{1,40}$/.test(k) && k !== '__proto__' && v[k]).slice(0, 600).map(k => [k, 1]));
-  const mon = m => { if (!m || !own(DEX, m.id)) return null; const lv = num(m.lv, 1, MAXLV), r = { id: +m.id, lv, xp: Math.min(num(m.xp, 0, 1e6), need(lv) - 1), moves: [], st: null }; const ok = known(r); r.moves = [...new Set(Array.isArray(m.moves) ? m.moves : [])].filter(x => ok.includes(x)).slice(0, 4); if (!r.moves.length) r.moves = bestMoves(r.id, lv); if (m.gold) r.gold = m.gold === 1 ? 1 : true; if (!DEX[r.id].legend && num(m.v, 0, 4, 0)) r.v = num(m.v, 0, 4); if (cleanNick(m.nick)) r.nick = cleanNick(m.nick); if (num(m.conf, 0, 3, 0)) r.conf = num(m.conf, 0, 3); r.hp = num(m.hp, 0, maxhp(r), maxhp(r)); r.f = num(m.f, 0, 2); if (m.st && own(STN, m.st.k)) r.st = { k: m.st.k, t: num(m.st.t, 0, 3) }; return r; };
+  const mon = m => { if (!m || !own(DEX, m.id)) return null; const lv = num(m.lv, 1, MAXLV), r = { id: +m.id, lv, xp: Math.min(Math.floor(num(m.xp, 0, 1e6) * (o.rk === undefined ? need(lv) / oldNeed(lv) : 1)), need(lv) - 1), moves: [], st: null }; const ok = known(r); r.moves = [...new Set(Array.isArray(m.moves) ? m.moves : [])].filter(x => ok.includes(x)).slice(0, 4); if (!r.moves.length) r.moves = bestMoves(r.id, lv); if (m.gold) r.gold = m.gold === 1 ? 1 : true; if (!DEX[r.id].legend && num(m.v, 0, 4, 0)) r.v = num(m.v, 0, 4); if (cleanNick(m.nick)) r.nick = cleanNick(m.nick); if (num(m.conf, 0, 3, 0)) r.conf = num(m.conf, 0, 3); r.hp = num(m.hp, 0, maxhp(r), maxhp(r)); r.f = num(m.f, 0, 2); if (m.st && own(STN, m.st.k)) r.st = { k: m.st.k, t: num(m.st.t, 0, 3) }; return r; };
   f.party = o.party.slice(0, 6).map(mon).filter(Boolean); if (!f.party.length) return null; f.box = (Array.isArray(o.box) ? o.box : []).slice(0, 2000).map(mon).filter(Boolean);
   for (const k in ITEMS) if (own(o.bag || {}, k)) f.bag[k] = num(o.bag[k], 0, 999); f.coins = num(o.coins, 0, 999999); f.ribbons = RIBBON_ORDER.filter(r => Array.isArray(o.ribbons) && o.ribbons.includes(r));
   for (const k of ['beat', 'got', 'seen', 'caught', 'forms', 'visited']) f[k] = { ...f[k], ...flags(o[k]) }; for (const m of f.party.concat(f.box)) f.caught[m.id] = f.seen[m.id] = 1; for (const d of LEGENDS) if (own(ZONES, o.lair?.[d.id])) f.lair[d.id] = o.lair[d.id];
-  { /* games from before street cred start with what they already earned */ let c = f.ribbons.length * 500; const t = Math.max(...f.party.concat(f.box).map(m => m.lv)); for (let l = 5; l < t; l++) c += Math.floor(15 * Math.pow(l, 1.2)); f.cred = num(o.cred, 0, 99999999, c); }
+  { /* games from before street cred start with what they already earned */ let c = f.ribbons.length * 500; const t = Math.max(...f.party.concat(f.box).map(m => m.lv)); for (let l = 5; l < t; l++) c += Math.floor(15 * Math.pow(l, 1.2)); f.cred = num(o.cred, 0, 99999999, c); f.rk = o.rk === undefined ? Math.max(oldRank(f.cred), rankOf(f.cred)) : num(o.rk, 0, RANKS.length - 1); f.step = num(o.step, 0, 1e6, stepOf(f.cred)); }
   for (const g in GANGS) if (f.beat['T' + g]) { f.cut[g] = num(o.cut?.[g], 0, Date.now(), 0); if (o.wear === g) f.wear = g; }
   f.mugs = (Array.isArray(o.mugs) ? o.mugs : []).slice(-24).map(cleanMug).filter(Boolean); f.busts = Math.max(num(o.busts, 0, 99999, 0), f.mugs.length);
   f.crate = num(o.crate, 0, 100, 0); f.hair = num(o.hair, 0, HAIRS.length - 1, 0); for (const e of EVENTS) if (o.ev && own(o.ev, e.id)) f.ev[e.id] = num(o.ev[e.id], 0, Date.now(), 0);
@@ -357,7 +371,7 @@ $('sx').onclick = () => { sfx.tap(); sheetDone && sheetDone(); };
 const hpbar = m => { const p = m.hp / maxhp(m) * 100; return `<div class="bar ${p < 22 ? 'low' : p < 50 ? 'mid' : ''}"><i style="width:${p}%"></i></div>`; };
 const STN = { burn: ['Burned', '#9c1f1a'], sick: ['Sick', '#5a6a1c'], green: ['Greened Out', '#2a7a4a'], para: ['Paranoid', '#5a3a9a'], tweak: ['Tweakin', '#10688a'], sleep: ['Asleep', '#4c66ad'] };
 const stTag = m => m.st ? `<span class="tag" style="background:${STN[m.st.k][1]}">${STN[m.st.k][0]}</span>` : '';
-const card = (m, i, x = '') => `<button class="card ${m.hp <= 0 ? 'out' : ''} ${x}" data-i="${i}"><div class="pic">${sprite(m.id, { stage: stageOf(m), gold: m.gold, v: m.v })}</div><b>${nm(m)}</b>Level ${m.lv} ${tag(DEX[m.id].type)}${hpbar(m)}${m.hp <= 0 ? 'Out cold' : m.hp + ' of ' + maxhp(m) + ' health'} ${stTag(m)}</button>`;
+const card = (m, i, x = '') => `<button class="card ${m.hp <= 0 ? 'out' : ''} ${x}" data-i="${i}"><div class="pic">${sprite(m.id, { stage: stageOf(m), gold: m.gold, v: m.v })}</div><b>${nm(m)}</b>Level ${m.lv} ${tag(DEX[m.id].type)}${hpbar(m)}${m.hp <= 0 ? 'Out cold' : m.hp + ' of ' + maxhp(m) + ' health'} ${stTag(m)}<span class="bar xp" aria-hidden="true"><i style="width:${m.lv >= MAXLV ? 100 : m.xp / need(m.lv) * 100}%"></i></span></button>`;
 
 /* ============================================================  BATTLE  ============================================================ */
 let skip = null; const wait = ms => self.FAST ? Promise.resolve() : new Promise(r => { const f = () => { clearTimeout(t); skip = null; r(); }, t = setTimeout(f, self.FAST ? 0 : ms); skip = f; });
@@ -452,9 +466,11 @@ async function battle(o) {
   /* Everything you knock out is worth one pot of street cred. Whoever hurt it splits that pot by how much damage each one did,
      and it all goes on your name. Less if you picked on something small, more if it was bigger than you.
      Everybody who did nothing gets a tenth of what the fighters got, and none of that goes on your name */
+  /* a third of your level still pays enough to level up in a dozen or so fights. Bigger than you pays up to two and a half times */
+  const fair = r => r < 1 ? r ** .4 : Math.min(2.5, r * r);
   async function reward(f, k = 1) {
-    const pot = DEX[f.id].base.reduce((a, b) => a + b, 0) / 30 * Math.pow(f.lv, .85) * (o.trainer ? 1.4 : 1) * k, t = tab.get(f) || new Map([[me, 1]]), all = [...t.values()].reduce((a, b) => a + b, 0);
-    const pay = new Map([...t].map(([m, x]) => [m, Math.max(1, Math.round(pot * x / all * clamp((f.lv / m.lv) ** 4, .08, 3)))])), total = [...pay.values()].reduce((a, b) => a + b, 0), rest = Math.max(1, Math.round(total / 10)); for (const [m, g] of pay) if (g < rest) pay.set(m, rest);
+    const pot = DEX[f.id].base.reduce((a, b) => a + b, 0) / 15 * Math.pow(f.lv, .85) * (o.trainer ? 1.4 : 1) * k, t = tab.get(f) || new Map([[me, 1]]), all = [...t.values()].reduce((a, b) => a + b, 0);
+    const pay = new Map([...t].map(([m, x]) => [m, Math.max(1, Math.round(pot * x / all * fair(f.lv / m.lv)))])), total = [...pay.values()].reduce((a, b) => a + b, 0), rest = Math.max(1, Math.round(total * (rank() >= 7 ? .2 : .1))); for (const [m, g] of pay) if (g < rest) pay.set(m, rest);
     const top = [...pay].sort((a, b) => b[1] - a[1]), others = S.party.filter(m => !pay.has(m) && m.lv < MAXLV);
     rep(total); popup(me, `+${total} CRED`, '#ffe14a');
     const bench = others.length ? ` ${others.length > 1 ? 'Everybody else' : nm(others[0])} got ${rest}.` : '';
@@ -472,7 +488,7 @@ async function battle(o) {
     if (k >= 0) { m.moves[k] = id; await bmsg(`${nm(m)} learned ${MOVES[id].n}!`); }
   }
   async function basket(kind) {
-    S.bag[kind]--; const c = DEX[foe.id], p = clamp(c.rate * (kind === 'bootleg' ? pick([.3, .8, 1.6, 3]) : ITEMS[kind].ball) * (1 - .74 * foe.hp / maxhp(foe)) * (foe.st && foe.st.k !== 'tweak' ? foe.st.k === 'sleep' ? 1.6 : 1.3 : 1), .02, .97); await bmsg(`You throw a ${ITEMS[kind].n.toLowerCase()}...`, 350);
+    S.bag[kind]--; const c = DEX[foe.id], p = clamp(c.rate * (kind === 'bootleg' ? pick([.3, .8, 1.6, 3]) : ITEMS[kind].ball) * (1 - .74 * foe.hp / maxhp(foe)) * (foe.st && foe.st.k !== 'tweak' ? foe.st.k === 'sleep' ? 1.6 : 1.3 : 1) * (rank() >= 8 ? 1.15 : 1), .02, .97); await bmsg(`You throw a ${ITEMS[kind].n.toLowerCase()}...`, 350);
     const b = document.createElement('div'), r = $('foe').getBoundingClientRect(), a = $('arena').getBoundingClientRect(), w = Math.min(r.width * .62, 130); b.innerHTML = basketArt(kind); b.style.cssText = `position:absolute;width:${w}px;left:${r.left - a.left + (r.width - w) / 2}px;top:${r.bottom - a.top - w * .92}px;z-index:2;transform-origin:50% 90%`; $('arena').append(b);
     await anim(b, [{ transform: `translate(${-a.width * .5}px,${a.height * .4}px) rotate(-260deg)` }, { transform: `translate(${-a.width * .2}px,${-a.height * .3}px) rotate(-90deg)`, offset: .5 }, { transform: 'none' }], 560);
     await anim($('foe').querySelector('.bod'), [{ transform: 'scale(1)' }, { transform: 'translateY(30%) scale(.1)' }], 220, { fill: 'forwards' }); B1.style.visibility = 'hidden'; const q = Math.cbrt(p); let n = 0;
@@ -546,7 +562,7 @@ async function battle(o) {
     $('pm').classList.toggle('turn', mineTurn); $('pf').classList.toggle('turn', !mineTurn); if (self.ONTURN) self.ONTURN(mineTurn ? 'me' : 'foe');
     if (mineTurn) {
       const c = await (self.AUTO ? self.AUTO({ me, foe, o, calc, S, MOVES, blocked }) : choose());
-      if (c.run) { if (o.trainer) { const l = lose(10 + topLv() * 2); await bmsg(l ? `You walked away. People saw that. You lost ${l} street cred.` : 'You walked away. People saw that.', 1200); over = 'run'; break; } if (rank() >= 2 || sp(me) >= sp(foe) || Math.random() < .75) { sfx.miss(); await bmsg('You got out of there.', 800); over = 'run'; break; } await bmsg('It cut you off!'); }
+      if (c.run) { if (o.trainer) { const l = lose(20 + topLv() * 4); await bmsg(l ? `You walked away. People saw that. You lost ${l} street cred.` : 'You walked away. People saw that.', 1200); over = 'run'; break; } if (rank() >= 2 || sp(me) >= sp(foe) || Math.random() < .75) { sfx.miss(); await bmsg('You got out of there.', 800); over = 'run'; break; } await bmsg('It cut you off!'); }
       else if (c.flex) { if (await flex()) { over = 'caught'; break; } }
       else if (c.basket) { if (await basket(c.basket)) { over = 'caught'; break; } }
       else if (c.street) await street(c.street);
@@ -568,7 +584,7 @@ async function battle(o) {
   if (over === 'win') { const g = o.trainer ? Math.round(foes[foes.length - 1].lv * (o.judge ? 40 : 18)) : rnd(4, 8) + foe.lv * 2; const got = Math.round(g / 2 * (robbed ? 1.5 : 1) * (rank() >= 3 ? 1.25 : 1) * (S.beat.Bbadge ? 1.1 : 1)); S.coins += got; sfx.item(); await bmsg(o.trainer ? `You beat ${o.trainer.n} and got ${got} bread!` : `You found ${got} bread.`, 1000); }
   if (over === 'lose') await bmsg('Your whole squad is out cold...', 1500);
   const u2 = await flash(); $('battle').hidden = true; mode = 'walk'; music(ROOMS.tune);
-  let face = 0, mug = null; const bailed = over === 'lose' && S.bag.bail > 0; if (over === 'lose') mug = book(me, foe, [o.gang, foe.id === 56 && 'needles', o.judge && 'judge', o.legend && 'legend', TRIP.on() && 'trip', robbed && 'mask', o.trainer ? 'trainer' : 'wild'].filter(Boolean), o.trainer?.n || nm(foe), bailed); if (bailed) { S.bag.bail--; S.party.forEach(heal); } else if (over === 'lose') { face = lose(S.cred * .1); S.coins = Math.floor(S.coins * .9); S.party.forEach(heal); go(...ZONES[S.home].home); } u2(); goal(); save(true);
+  let face = 0, mug = null; const bailed = over === 'lose' && S.bag.bail > 0; if (over === 'lose') mug = book(me, foe, [o.gang, foe.id === 56 && 'needles', o.judge && 'judge', o.legend && 'legend', TRIP.on() && 'trip', robbed && 'mask', o.trainer ? 'trainer' : 'wild'].filter(Boolean), o.trainer?.n || nm(foe), bailed); if (bailed) { S.bag.bail--; S.party.forEach(heal); } else if (over === 'lose') { face = lose(Math.min(S.cred * .1, 100 + topLv() * 25)); S.coins = Math.floor(S.coins * .9); S.party.forEach(heal); go(...ZONES[S.home].home); } u2(); goal(); save(true);
   if (mug) await busted(mug);
   if (bailed) await say('', ['Your bail money covered it. Everybody is out, everybody is healed, and nobody is talking about it.']); else if (over === 'lose') await say('Corner store', ['You dragged your squad back here. The guy at the counter did not even look up. Everyone is healed.', ...(face ? [`Everybody heard about it, too. You lost ${big(face)} street cred.`] : [])]);
   return over;
@@ -772,13 +788,20 @@ async function arrive() {
   if (!S.low && at(S.x, S.y) === CROP && Math.random() < .13 && alive().length) return guard(wildFight);
   if (Math.random() < .04) save();
 }
-async function guard(f) { if (busy) return; busy = true; held = nudge = -1; path = []; const r = rank(); try { await f(); if (rank() > r) await rankUp(r); } finally { busy = false; if (S.party.length) goal(); } }
+async function guard(f) { if (busy) return; busy = true; held = nudge = -1; path = []; const r = rank(); try { await f(); if (rank() > r) await rankUp(r); gifts(); } finally { busy = false; if (S.party.length) goal(); } }
+/* passed a step: somebody leaves you something small. Losing cred and winning it back never pays twice */
+function gifts() {
+  const n = stepOf(S.cred); if (!(n > S.step)) return; const got = {}, L = RANKS[rankOf(S.cred)].gifts || RANKS[1].gifts;
+  for (let i = S.step + 1; i <= n && i <= S.step + 4; i++) { const k = L[i % L.length]; give(k); got[k] = (got[k] || 0) + 1; }
+  S.step = n; save(); sfx.item(); const what = Object.entries(got).map(([k, q]) => `${q} ${ITEMS[k].n}`).join(', ');
+  toast(`${big(S.cred)} street cred. ${pick(['Somebody left this on your stoop', 'A kid ran up and handed you this', 'The corner store guy slipped you this', 'Somebody\'s aunt wanted you to have this'])}: ${what}.`, 3400);
+}
 async function rankUp(from) {
   sfx.catch(); goal(); save(true); const r = rank();
-  await sheet('You moved up', `<div class="credup"><small>Your name on the street</small><b>${RANKS[r].n}</b><small>${big(S.cred)} street cred</small></div><h3 class="sec">What that gets you</h3>` + RANKS.slice(from + 1, r + 1).map(q => `<p>${q.perk}</p>`).join('') + '<p class="note" style="margin-top:12px">Wild ones are more likely to join you after a Flex now, too.</p>' + (RANKS[r + 1] ? `<p class="note">Next up: ${RANKS[r + 1].n}, at ${big(RANKS[r + 1].at)}.</p>` : ''), 0, 'Nice');
+  await sheet('You moved up', `<div class="credup"><small>Your name on the street</small><b>${RANKS[r].n}</b><small>${big(S.cred)} street cred</small></div><h3 class="sec">What that gets you</h3>` + RANKS.slice(from + 1, r + 1).map(q => `<p>${q.perk}</p>`).join('') + (r < 7 ? '<p class="note" style="margin-top:12px">Wild ones are more likely to join you after a Flex now, too.</p>' : '') + (RANKS[r + 1] ? `<p class="note">Next up: ${RANKS[r + 1].n}, at ${big(RANKS[r + 1].at)}.</p>` : ''), 0, 'Nice');
 }
 /* people size you up before they fight you */
-const SIZEUP = [['Who are you supposed to be?', 'Never seen you before. That is not a compliment.'], ['Wait, are you somebody\'s cousin?', 'I think I know your cousin.'], ['Oh, it is you. I heard a little something.', 'You are the one going through the garbage.'], ['Yo. It is really you. Okay. Be cool.', 'My little brother has a drawing of you.'], ['I do not want problems. I mean, I do. But respectfully.', 'It is an honor to do this to you.'], ['My mother told me never to fight you. Here we are.', 'Everybody is watching, right? Okay. Okay.'], ['I thought you were made up.', 'They tell kids about you.']];
+const SIZEUP = [['Who are you supposed to be?', 'Never seen you before. That is not a compliment.'], ['Wait, are you somebody\'s cousin?', 'I think I know your cousin.'], ['Oh, it is you. I heard a little something.', 'You are the one going through the garbage.'], ['Yo. It is really you. Okay. Be cool.', 'My little brother has a drawing of you.'], ['I do not want problems. I mean, I do. But respectfully.', 'It is an honor to do this to you.'], ['My mother told me never to fight you. Here we are.', 'Everybody is watching, right? Okay. Okay.'], ['I thought you were made up.', 'They tell kids about you.'], ['You look taller on the wall.', 'I walk past your face every morning. It is a LOT.'], ['They mentioned you on the news. Not by name. I knew.', 'My landlord uses you as a reason.'], ['There is a sign in the park about you. I read it. You did ALL of that?', 'I am going to lose. I just want to say I was here.']];
 /* Shiny ones. On acid some patches of weeds hide one for sure, and if you are close
    its tracks light up in rainbow. When the trip ends they are gone. */
 const wildIn = (x, y) => { const wl = PATCHES[PATCH[y * W + x]] || zoneAt(x, y).wild; let r = Math.random() * wl.reduce((a, w) => a + w[1], 0); for (const [i, w] of wl) if ((r -= w) < 0) return i; return wl[0][0]; };
@@ -786,6 +809,7 @@ function hideShiny() {
   const spots = {}; for (let i = 0; i < PATCH.length; i++) if (PATCH[i] && self.REACH.has(i) && at(i % W, i / W | 0) === CROP) (spots[PATCH[i]] ||= []).push(i);
   return Object.values(spots).filter(l => l.length > 1 && Math.random() < SHINY.patch).map(l => { const i = pick(l), x = i % W, y = i / W | 0; return { x, y, id: wildIn(x, y), trail: tracksTo(x, y) }; }).filter(q => q.trail.length > 3);
 }
+const shinyRate = () => SHINY.normal * (rank() >= 9 ? 1.5 : 1);
 const SHINY = { patch: .15, trip: .08, normal: .02, near: 9 };
 /* walk outward from its hiding spot to the street, then turn the walk around so the prints lead in */
 function tracksTo(x, y) {
@@ -846,14 +870,14 @@ function drawGang(n, now, ox, oy, L1, man, crop) {
 async function fightGang(n) {
   const G0 = GANGS[n.gang], w = n.who; n.chase = 0; await say(w.n, [pick(G0.open), w.hi]);
   const r = await battle({ foes: w.team.map(([i, l]) => make(i, l)), trainer: w, gang: n.gang }); goHome(n); chill(7000); P.quiet = 0; if (r !== 'win') return;
-  S.beat[n.key] = 1; const cr = rep(20 + topLv() * 2.5); await say(w.n, [w.bye]); save(true); goal();
+  S.beat[n.key] = 1; const cr = rep(40 + topLv() * 5); await say(w.n, [w.bye]); save(true); goal();
   if (!n.turf) return toast(`You put ${w.n} in their place. +${cr} street cred.`, 2800); const l = crewLeft(n.gang); toast(l ? `+${cr} street cred. ${l} more of ${G0.n.replace('The', 'the')} left on this turf.` : `Their whole crew is down. Go see ${G0.boss.n} at the hideout.`, 3600);
 }
 /* on their turf they also just roll up on you out of nowhere */
 async function jumped(z) {
   const G0 = GANGS[z.gang], id = () => { const l = z.wild; let r = Math.random() * l.reduce((s, q) => s + q[1], 0); for (const [i, q] of l) if ((r -= q) < 0) return i; return l[0][0]; }; P.quiet = 0; sfx.start();
   await say('', [`You got JUMPED! Two of ${G0.n.replace('The', 'the')} came out from behind a dumpster.`]);
-  const r = await battle({ foes: [make(id(), rnd(...z.lv)), make(id(), rnd(...z.lv))], trainer: { n: 'Two ' + G0.one + 's' }, gang: z.gang }); chill(7000); if (r === 'win') { const cr = rep(15 + topLv() * 2); toast(`They took off running. +${cr} street cred.`, 2600); save(true); }
+  const r = await battle({ foes: [make(id(), rnd(...z.lv)), make(id(), rnd(...z.lv))], trainer: { n: 'Two ' + G0.one + 's' }, gang: z.gang }); chill(7000); if (r === 'win') { const cr = rep(30 + topLv() * 4); toast(`They took off running. +${cr} street cred.`, 2600); save(true); }
 }
 async function caller(n) {
   const k = n.gang, G0 = GANGS[k], b = G0.boss;
@@ -874,14 +898,14 @@ async function caller(n) {
 }
 async function takeTurf(k) {
   const G0 = GANGS[k], b = G0.boss; if (owns(k)) return;
-  S.beat['T' + k] = S.beat['G' + k] = 1; S.cut[k] = Date.now(); const cr = rep(400 + turfs() * 200), gift = { crumb: ['blunt', 'brass'], sock: ['ski', 'edible'], bingo: ['phone', 'golden'], hoa: ['bail', 'golden'] }[k]; gift.forEach(i => give(i, 2)); for (const c of CREW) if (c.gang === k) goHome(c); chunks.clear(); P.quiet = 0; sfx.catch(); goal(); save(true); await say(b.n, [b.bye]);
+  S.beat['T' + k] = S.beat['G' + k] = 1; S.cut[k] = Date.now(); const cr = rep(800 + turfs() * 400), gift = { crumb: ['blunt', 'brass'], sock: ['ski', 'edible'], bingo: ['phone', 'golden'], hoa: ['bail', 'golden'] }[k]; gift.forEach(i => give(i, 2)); for (const c of CREW) if (c.gang === k) goHome(c); chunks.clear(); P.quiet = 0; sfx.catch(); goal(); save(true); await say(b.n, [b.bye]);
   await sheet('You took the turf', `<div class="credup" style="background:${G0.c}"><small>${ZONES[G0.turf].n} belongs to</small><b>YOU</b><small>+${big(cr)} street cred</small></div><div style="width:150px;margin:14px auto"><svg viewBox="-4 -4 108 122" width="150">${ICON[k](1)}</svg></div><h3 class="sec">What that gets you</h3><p>${G0.n} work for you now. Nobody in their colors will start with you anywhere in the city, and your tag is all over the block.</p><p style="margin-top:8px">Come back to ${b.n} to collect your cut. It builds up for an hour, up to ${G0.pay * 60} bread.</p><p style="margin-top:8px">You can wear their colors, and they show up when you use a burner phone.</p><p class="note" style="margin-top:10px">Also in your pockets: ${gift.map(i => '2 ' + ITEMS[i].n.toLowerCase().replace(/([^sy])$/, '$1s')).join(' and ')}.</p>`, 0, 'Run it');
   if (k === 'hoa' && S.ribbons.length === RIBBON_ORDER.length) await king();
 }
-async function wildFight() { const z = zoneAt(S.x, S.y), wl = PATCHES[PATCH[S.y * W + S.x]] || z.wild, tot = wl.reduce((a, w) => a + w[1], 0); let r = Math.random() * tot, id = wl[0][0]; for (const [i, w] of wl) { if ((r -= w) < 0) { id = i; break; } } await battle({ foes: [make(id, rnd(...z.lv), Math.random() < (TRIP.on() ? SHINY.trip : SHINY.normal) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {})] }); }
+async function wildFight() { const z = zoneAt(S.x, S.y), wl = PATCHES[PATCH[S.y * W + S.x]] || z.wild, tot = wl.reduce((a, w) => a + w[1], 0); let r = Math.random() * tot, id = wl[0][0]; for (const [i, w] of wl) { if ((r -= w) < 0) { id = i; break; } } await battle({ foes: [make(id, rnd(...z.lv), Math.random() < (TRIP.on() ? SHINY.trip : shinyRate()) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {})] }); }
 /* the water keeps up with you a little, so nothing in there gets flattened before you can bag it */
 const swimLv = w => { const up = clamp(topLv() - 4 - w.lv[1], 0, 18); return [w.lv[0] + up, w.lv[1] + up]; };
-async function swimFight() { const w = WATERS[zoneAt(S.x, S.y).id]; let r = Math.random() * w.wild.reduce((a, q) => a + q[1], 0), id = w.wild[0][0]; for (const [i, q] of w.wild) if ((r -= q) < 0) { id = i; break; } const m = make(id, rnd(...swimLv(w)), Math.random() < (TRIP.on() ? SHINY.trip : SHINY.normal) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {}); splash(S.x, S.y); await battle({ foes: [m], swim: 1, hi: `A ${m.gold ? 'shiny ' : ''}${nm(m)} came up out of the water!` }); }
+async function swimFight() { const w = WATERS[zoneAt(S.x, S.y).id]; let r = Math.random() * w.wild.reduce((a, q) => a + q[1], 0), id = w.wild[0][0]; for (const [i, q] of w.wild) if ((r -= q) < 0) { id = i; break; } const m = make(id, rnd(...swimLv(w)), Math.random() < (TRIP.on() ? SHINY.trip : shinyRate()) * (S.bag.sock ? 2 : 1) ? { gold: 1 } : {}); splash(S.x, S.y); await battle({ foes: [m], swim: 1, hi: `A ${m.gold ? 'shiny ' : ''}${nm(m)} came up out of the water!` }); }
 async function fightTrainer(n, saw) {
   const t = n.t; n.alert = performance.now(); if (saw) { sfx.start(); await new Promise(r => setTimeout(r, 520)); } n.alert = 0; await say(t.n, [...(Math.random() < .5 ? [pick(SIZEUP[rank()])] : []), t.hi]);
   if (await battle({ foes: t.team.map(([i, l]) => make(i, l)), trainer: t }) === 'win') { S.beat[n.key] = 1; await say(t.n, [t.bye]); save(true); } else n.cool = 1;
@@ -903,7 +927,7 @@ const squadCards = () => `<div class="cards">${S.party.map((m, i) => card(m, i))
 const king = () => sheet('King of the City', `${squadCards()}<p class="sec">The squad that beat ${GANGS.hoa.boss.n}</p><p class="note">All eight chains are yours, and so is Cul-de-Sac Heights. ${turfs() < 4 ? `${4 - turfs()} gang${turfs() === 3 ? ' still has' : 's still have'} turf you could take. ` : 'Every gang in the city works for you. '}${LEGENDS.some(d => !S.beat['L' + d.id]) ? 'There are still legends out there, each hiding way off the road. ' : ''}${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
 async function giveChain(n) {
   const j = JUDGES[n.key]; if (S.ribbons.includes(n.key)) return;
-  S.beat['J' + n.key] = 1; S.ribbons.push(n.key); const cr = rep(250); sfx.catch(); goal(); save(true); await say(j.n, [j.bye]); await say('', [`The whole block saw that. You got ${cr} street cred.`]); if (S.ribbons.length === 3 && !swims()) await say('Granny Smoke', ['*your phone buzzes* Baby it is me. Your Granny. I found something in the closet for you.', 'Come by the stoop. Bring a towel.']); toast(atRisk() ? `${j.ribbon} won! Press Back, then Save game, to keep it.` : `${j.ribbon} won!`, atRisk() ? 5000 : 2600);
+  S.beat['J' + n.key] = 1; S.ribbons.push(n.key); const cr = rep(500); sfx.catch(); goal(); save(true); await say(j.n, [j.bye]); await say('', [`The whole block saw that. You got ${cr} street cred.`]); if (S.ribbons.length === 3 && !swims()) await say('Granny Smoke', ['*your phone buzzes* Baby it is me. Your Granny. I found something in the closet for you.', 'Come by the stoop. Bring a towel.']); toast(atRisk() ? `${j.ribbon} won! Press Back, then Save game, to keep it.` : `${j.ribbon} won!`, atRisk() ? 5000 : 2600);
   if (n.key === 'towers') await sheet('Five chains down', `${squadCards()}<p class="sec">The squad that beat The Landlord</p><p class="note">Three chains to go, and they get harder. The Midnight Rooftops take 6 chains, the Old Subway takes 7, and Cul-de-Sac Heights takes all 8. Next up is ${JUDGES.junkyard.n} in ${inZ('junkyard')}. ${nCaught()} of ${ROSTER.length} found so far.</p>`, 0, 'Keep playing');
   if (S.ribbons.length === RIBBON_ORDER.length && owns('hoa')) await king();
 }
@@ -946,7 +970,7 @@ async function needles(n) {
 }
 async function stash(z, n) {
   sfx.catch(); const a = loot(), b = loot(a), c = loot(b), bread = rnd(30, 60) + Math.min(5, S.ribbons.length) * 20, all = [a, b, c, 'acid'], names = [...new Set(all)].map(k => { const n = all.filter(x => x === k).length; return ITEMS[k].n + (n > 1 ? ' x' + n : ''); });
-  if (await say('', ['There is a shoebox taped to the bottom of the can. This is somebody\'s STASH.', `Inside: ${names.join(', ')} and ${bread} bread.`], ['Take all of it', 'Put it back']) !== 0) { S.party.forEach(heal); sfx.heal(); const cr = rep(60 + topLv() * 6); await say('', ['You taped it back up. A voice from an upstairs window says "Respect."', `Somebody sent down plates. Your whole squad is healed, and you got ${cr} street cred.`]); return save(true); }
+  if (await say('', ['There is a shoebox taped to the bottom of the can. This is somebody\'s STASH.', `Inside: ${names.join(', ')} and ${bread} bread.`], ['Take all of it', 'Put it back']) !== 0) { S.party.forEach(heal); sfx.heal(); const cr = rep(120 + topLv() * 12); await say('', ['You taped it back up. A voice from an upstairs window says "Respect."', `Somebody sent down plates. Your whole squad is healed, and you got ${cr} street cred.`]); return save(true); }
   if (alive().length && (!S.seen[56] || Math.random() < .5)) { if (!await needles(n || { x: S.x + D4[S.dir][0], y: S.y + D4[S.dir][1] })) return save(true); }
   else if (rank() >= 4 && Math.random() < .25) await say(pick(OWNERS)[0], ['Hey! That is my... oh. It is you. My bad. Take it. Take the box too.']);
   else if (Math.random() < (rank() >= 4 ? .1 : .4) && alive().length) {
@@ -954,7 +978,7 @@ async function stash(z, n) {
     sfx.start(); await say(w[0], [w[1]]); const out = await battle({ foes: [make(id(), lv), ...(top > 9 ? [make(id(), lv)] : [])], trainer: { n: w[0] } });
     if (out !== 'win') { if (out !== 'lose') await say(w[0], ['Yeah, that is what I thought. I am moving it to a different can.']); return save(true); } await say(w[0], [w[2]]);
   }
-  all.forEach(k => give(k)); S.coins += bread; const cr = rep(20 + topLv() * 2); sfx.item(); save(true); toast(`The stash is yours. ${bread} bread, ${all.length} items and ${cr} street cred.`, 3200);
+  all.forEach(k => give(k)); S.coins += bread; const cr = rep(40 + topLv() * 4); sfx.item(); save(true); toast(`The stash is yours. ${bread} bread, ${all.length} items and ${cr} street cred.`, 3200);
 }
 async function talk(n) {
   if (n.kind === 'can') return dig(n); if (n.kind === 'door') return ROOMS.enter(n.b.id); if (n.kind === 'street') { sfx.tap(); return ROOMS.street(n); }
@@ -974,7 +998,7 @@ async function talk(n) {
   if (n.kind === 'judge') return fightJudge(n);
   if (n.kind === 'trainer') { if (S.beat[n.key]) return say(n.t.n, [n.t.bye]); if (!alive().length) return; return fightTrainer(n); }
   if (n.kind === 'legend') { const id = legendIn(n.zone), d = DEX[id]; if (!id) return; sfx.rumble(); if (!alive().length) return say('', ['Your squad is in no shape for this.']); S.seen[id] = 1; if (await say('', [`Something enormous is asleep here. ${d.name} opens one eye.`, `It is level ${d.lv}. Your strongest is level ${Math.max(...S.party.map(m => m.lv))}. Start something?`], ['Start something', 'Back away slowly']) !== 0) return;
-    const r = await battle({ foes: [make(id, d.lv)], legend: 1 }); if (r === 'caught') { S.beat['L' + id] = 1; const cr = rep(500); toast(`${d.name} is yours. There is no other. +${big(cr)} street cred.`, 3600); } else { roost(id); await say('', [`${d.name} got bored and left.`, 'It is hiding somewhere new now. Ask around.']); } save(true); }
+    const r = await battle({ foes: [make(id, d.lv)], legend: 1 }); if (r === 'caught') { S.beat['L' + id] = 1; const cr = rep(1000); toast(`${d.name} is yours. There is no other. +${big(cr)} street cred.`, 3600); } else { roost(id); await say('', [`${d.name} got bored and left.`, 'It is hiding somewhere new now. Ask around.']); } save(true); }
 }
 async function flippers(n) {
   await say(n.n, ['Three chains! Look at you. Sit down, I have to tell you about my closet.', 'I am in there looking for my good lighter. I move the bowling ball. I move your grandfather. And there they are.', 'My old scuba flippers! From 1974. I used to bring things in off the boats. Nice things. Seafood. Do NOT ask me about the seafood.', 'Everything we threw off that boat is still in the water, baby. And now it has eyes. I saw a vial swim past the stoop this morning. With a NEEDLE in it.', 'Take them. My knees are done with the ocean. Walk right into any water and kick.']);
@@ -1013,7 +1037,7 @@ function goalText() {
   if (!owns('hoa')) return [z, `All 8 chains. One fight left: ${GANGS.hoa.boss.n} in Cul-de-Sac Heights, east of the Bingo Strip.`];
   return [z, nCaught() < ROSTER.length ? `Fill the Rap Sheet: ${nCaught()} of ${ROSTER.length} found. ${LEGENDS.filter(d => !S.beat['L' + d.id]).length} legends still loose.` : S.crown ? 'You found them all!' : 'You found them all! Tell Granny Smoke.'];
 }
-const goal = () => { const [a, b] = goalText(); $('goal').hidden = false; const zg = zoneAt(S.x, S.y).gang; $('goal').innerHTML = `<b>${a}</b>${b}${zg && S.party.length ? `<br><span id="gturf" style="background:${owns(zg) ? '#b8f031' : GANGS[zg].c}">${owns(zg) ? 'Your turf' : GANGS[zg].n}</span>` : ''}${S.party.length ? `<span id="gcred">${big(S.cred)} ${zg ? '' : 'street '}cred</span>` : ''}`; };
+const goal = () => { const [a, b] = goalText(); $('goal').hidden = false; const zg = zoneAt(S.x, S.y).gang; $('goal').innerHTML = `<b>${a}</b>${b}${zg && S.party.length ? `<br><span id="gturf" style="background:${owns(zg) ? '#b8f031' : GANGS[zg].c}">${owns(zg) ? 'Your turf' : GANGS[zg].n}</span>` : ''}${S.party.length ? `<span id="gcred">${big(S.cred)} ${zg ? '' : 'street '}cred</span><i id="gbar"><i style="width:${clamp(nextStep(S.cred).pct, 2, 100)}%"></i></i>` : ''}`; };
 
 /* walk where you tap */
 /* tap to walk stays dry when it can, and swims when it has to */
@@ -1105,8 +1129,8 @@ const TABS = { crew: 'Squad', bag: 'Pockets', guide: 'Rap Sheet', map: 'Map', mo
 $('tabs').innerHTML = Object.entries(TABS).map(([k, n]) => `<button data-t="${k}">${n}</button>`).join(''); $('tabs').onclick = e => { const t = e.target.dataset.t; if (t) { sfx.tap(); openMenu(t); } };
 $('mx').onclick = () => { sfx.tap(); closeMenu(); };
 function closeMenu() { $('menu').hidden = true; mode = 'walk'; goal(); if (S.party.length) save(); }
-const credCard = () => { const r = rank(), q = RANKS[r + 1], a = RANKS[r].at; return `<button id="credB"><span class="r"><b>${RANKS[r].n}</b><span>${big(S.cred)} cred</span></span><span class="bar xp"><i style="width:${q ? (S.cred - a) / (q.at - a) * 100 : 100}%"></i></span><small>${q ? `${big(q.at - S.cred)} more to be ${q.n}` : 'There is nothing above you. Go home.'}. Tap for perks.</small></button>`; };
-const credSheet = () => sheet('Street cred', `<p>Win fights to earn it. The Stoopids that fought split it by how much damage each one did, and that goes on your name too. The rest of the squad gets about 10%.</p><p class="note" style="margin-top:8px">Picking on something way smaller than you pays a lot less. Beating something bigger pays more.</p><p class="note" style="margin-top:8px">Chains, legends and stashes pay extra. Losing a fight or walking away from a trainer costs you some, but you never drop a rank.</p><h3 class="sec">Your name on the street</h3>` + RANKS.map((q, i) => `<div class="row ${i > rank() ? 'cno' : ''}"><div>${q.n}<small>${q.perk}</small></div><span class="ctag ${i === rank() ? 'now' : ''}">${i === rank() ? 'You' : i < rank() ? 'Got it' : big(q.at)}</span></div>`).join('') + '<h3 class="sec">Flex</h3><p>You can Flex on them as many times as you want in a fight. Each one uses your turn and takes 10 to 20% of their full health.</p><p style="margin-top:8px">It only works if your attack is higher than their attack and higher than their defense. The button tells you before you press it. Your <b>first</b> Flex on a wild one has a chance to make it join you instead. After that, a Flex just hurts. If it flops, they laugh and hit harder.</p>');
+const credCard = () => { const r = rank(), q = RANKS[r + 1], a = S.cred >= RANKS[r].at ? RANKS[r].at : 0, g = nextStep(S.cred); return `<button id="credB"><span class="r"><b>${RANKS[r].n}</b><span>${big(S.cred)} cred</span></span><span class="bar xp"><i style="width:${q ? clamp((S.cred - a) / (q.at - a) * 100, 1, 100) : 100}%"></i></span><small>${q ? `${big(q.at - S.cred)} more to ${q.n}` : 'There is nothing above you. Go home'}.</small><span class="bar gb"><i style="width:${clamp(g.pct, 1, 100)}%"></i></span><small>Next gift in ${big(g.left)}. Tap for perks.</small></button>`; };
+const credSheet = () => sheet('Street cred', `<p>Win fights to earn it. The Stoopids that fought split it by how much damage each one did, and that goes on your name too. The rest of the squad gets about ${rank() >= 7 ? 20 : 10}%.</p><p class="note" style="margin-top:8px">Small ones pay less, but they always pay something. Beating something bigger than you pays more.</p><p class="note" style="margin-top:8px">On the way to every rank, people leave you little gifts. They never stop, even at the top.</p><p class="note" style="margin-top:8px">Chains, legends and stashes pay extra. Losing a fight or walking away from a trainer costs you some, but you never drop a rank.</p><h3 class="sec">Your name on the street</h3>` + RANKS.map((q, i) => `<div class="row ${i > rank() ? 'cno' : ''}"><div>${q.n}<small>${q.perk}</small></div><span class="ctag ${i === rank() ? 'now' : ''}">${i === rank() ? 'You' : i < rank() ? 'Got it' : big(q.at)}</span></div>`).join('') + '<h3 class="sec">Flex</h3><p>You can Flex on them as many times as you want in a fight. Each one uses your turn and takes 10 to 20% of their full health.</p><p style="margin-top:8px">It only works if your attack is higher than their attack and higher than their defense. The button tells you before you press it. Your <b>first</b> Flex on a wild one has a chance to make it join you instead. After that, a Flex just hurts. If it flops, they laugh and hit harder.</p>');
 function openMenu(t) {
   tab = t; mode = 'menu'; held = -1; path = []; $('menu').hidden = false; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); const b = $('mb'), H1 = { crew: 'Your squad', bag: 'Pockets', guide: 'Rap Sheet', map: 'Map', more: 'More' }; $('mh').textContent = H1[t]; b.scrollTop = 0;
   if (t === 'crew') { b.innerHTML = S.party.length ? credCard() + (self.BOARD ? '<button id="rkB" class="sun">RANKINGS</button>' : '') + `<p class="note" style="margin-bottom:10px">The first one walks with you and battles first. Tap one to see its moves and put them in order.</p><div class="cards">${S.party.map((m, i) => card(m, 'p' + i, i ? '' : 'lead')).join('')}</div><h3 class="sec">On your couch</h3>${S.box.length ? `<div class="cards">${S.box.map((m, i) => card(m, 'b' + i)).join('')}</div>` : '<p class="note">Anything you bag past six crashes here.</p>'}` : '<p class="note">Nobody yet. Talk to Granny Smoke by the crossroads.</p>'; if ($('rkB')) $('rkB').onclick = async () => { sfx.tap(); await rankings(); }; if ($('credB')) $('credB').onclick = async () => { sfx.tap(); await credSheet(); }; b.querySelectorAll('.card').forEach(c => c.onclick = async () => { sfx.tap(); const k = c.dataset.i, L0 = k[0] === 'p' ? S.party : S.box; await monSheet(L0[+k.slice(1)], L0); openMenu('crew'); }); }
@@ -1213,5 +1237,5 @@ async function start(d) {
 }
 const hot = window.claude?.hot; hot?.snapshot(() => ({ S, on: mode !== 'title' })); hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 if (self.DEV) self.ITEMS = ITEMS;
-if (self.DEV) self.GG = { rankMe, rankings, alias, tidyName, badName, save, push, account, get newer() { return newer; }, get cloud() { return { cloudReady, cloudOk, dirty }; }, get snd() { return { ac, mNext, tune, mStep, ahead: mNext - (ac?.currentTime || 0) }; }, music, ROOMS, lookKey, cleanSave, readCode, saveCode, CHARGES, EXCUSES, book, mugPic, showMug, mugWall, busted, owns, CREW, TAGSPOTS, crewLeft, fightGang, caller, jumped, gangStep, SHINY, hideShiny, WAYS, RANKS, rank, price, credSheet, stashTest: z => guard(() => stash(z)), guard, rep, TRIP, trip, soberUp, shop, dig, stash, useItem, evolve, legendIn, roost, unveil, stageOf, nm, get S() { return S; }, set S(v) { S = v; }, make, battle, go, canGo, npcAt, route, openMenu, get mode() { return mode; }, P, goal, stat, maxhp, heal, bestMoves, known, wildFight, arrive, canUse, sfx, starter, interact, talk };
+if (self.DEV) self.GG = { RANKS, rank, need, stepOf, stepsIn, nextStep, gifts, rankMe, rankings, alias, tidyName, badName, save, push, account, get newer() { return newer; }, get cloud() { return { cloudReady, cloudOk, dirty }; }, get snd() { return { ac, mNext, tune, mStep, ahead: mNext - (ac?.currentTime || 0) }; }, music, ROOMS, lookKey, cleanSave, readCode, saveCode, CHARGES, EXCUSES, book, mugPic, showMug, mugWall, busted, owns, CREW, TAGSPOTS, crewLeft, fightGang, caller, jumped, gangStep, SHINY, hideShiny, WAYS, RANKS, rank, price, credSheet, stashTest: z => guard(() => stash(z)), guard, rep, TRIP, trip, soberUp, shop, dig, stash, useItem, evolve, legendIn, roost, unveil, stageOf, nm, get S() { return S; }, set S(v) { S = v; }, make, battle, go, canGo, npcAt, route, openMenu, get mode() { return mode; }, P, goal, stat, maxhp, heal, bestMoves, known, wildFight, arrive, canUse, sfx, starter, interact, talk };
 }

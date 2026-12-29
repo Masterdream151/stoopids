@@ -49,7 +49,7 @@ const zoneAt = (x, y) => ZGRID[(y / ZH | 0) * GX + (x / ZW | 0)];
 /* gates between areas, opened by chains */
 const CX = 14, CY = 11; /* where roads cross inside every area */
 const GATES = [['market', 'l', 1], ['courts', 'b', 2], ['freezer', 'l', 2], ['warehouse', 'b', 3], ['towers', 'b', 4], ['junkyard', 'l', 4], ['rooftops', 'l', 6], ['subway', 'l', 7], ['park', 'b', 1], ['spin', 'l', 2], ['bingo', 'l', 4], ['hoa', 'l', 8]]
-  .map(([id, side, need]) => { const z = ZONES[id], v = side === 'l' ? 1 : 0; return { at: v ? [z.gx * ZW, z.gy * ZH + CY] : [z.gx * ZW + CX, z.gy * ZH + ZH - 1], v, need, to: id }; });
+  .map(([id, side, need]) => { const z = ZONES[id], v = side === 'l' ? 1 : 0; return { at: v ? [z.gx * ZW, z.gy * ZH + CY] : [z.gx * ZW + CX, z.gy * ZH + ZH - 1], v, need, to: id === 'park' ? 'bodega' : id }; }); /* to: the area it keeps you out of. The one in the park blocks the way down to the Bodega Blocks */
 
 const LOOKS = {
   you:    { skin: '#c98e62', hair: '#2a1836', shirt: '#7a3fc0', pants: '#2f3f58', hat: 'back', hatc: '#e0452f' },

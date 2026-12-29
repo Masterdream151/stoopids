@@ -38,6 +38,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
 #goal{background:var(--card);border:3px solid var(--ink);border-radius:14px;padding:6px 12px;font-size:14px;line-height:1.3;max-width:440px}
 #gturf{display:inline-block;margin-top:3px;padding:1px 8px;border:2.5px solid var(--ink);border-radius:9px;font-weight:900;font-size:13px;color:var(--ink)}
 #gcred{display:block;margin-top:2px;font-weight:900;color:#7a4a00}#gturf + #gcred{display:inline-block;margin-left:8px}
+#gbar{display:block;height:5px;margin-top:4px;border-radius:3px;background:rgba(28,16,48,.18);overflow:hidden}#gbar i{display:block;height:100%;border-radius:3px;background:#ff9a2a}#credB .gb{height:8px;margin-top:8px}#credB .gb i{background:#ff9a2a}
 #goal b{display:block;font:400 14px/1.3 Knewave,Rubik,sans-serif}
 #toast{position:absolute;left:50%;top:122px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:8px 16px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;width:max-content;max-width:88%}
 #toast.on{opacity:1}
@@ -190,6 +191,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
   .body{flex:1;overflow-y:auto;background:var(--card);border-block:4px solid var(--ink);padding:14px;-webkit-overflow-scrolling:touch}.body>*{max-width:760px;margin-inline:auto}
   #tabs{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px 10px 14px;max-width:760px;width:100%;margin:0 auto}#tabs button{padding:2px;font-size:14px}#tabs button.on{background:var(--sun)}
   .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}@media(max-width:420px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card .bar.xp{display:block;margin-top:6px}
   .card{text-align:left;padding:8px 10px;background:#fff;position:relative;font-size:14px;line-height:1.3;box-shadow:0 3px 0 var(--ink)}.card b{display:block;font-size:16px;font-weight:900;overflow-wrap:anywhere}.card .pic{width:74%;margin:0 auto}.card.out{background:#e7dfea}.card.out .pic{filter:grayscale(.8)}.card.lead{background:#f0ffcc}
   .gd{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}.gd button{padding:4px 2px 6px;font-size:13px;line-height:1.15;box-shadow:0 3px 0 var(--ink);overflow:hidden}.gd .un svg,.gd .un img{filter:brightness(0) opacity(.28)}.gd button.has{background:#e8ffc0}
   .sec{margin:20px auto 8px!important;font-size:18px}.note{color:var(--mute);font-size:15px;font-weight:700}
