@@ -107,7 +107,7 @@ const roomArt = l => {
   /* side and front walls, seen from the top */
   const full = l.id === 'station'; G0.forEach((r, y) => { if (y > 1) for (const x of [0, w - 1]) if (r[x] === '#') o += F(`M${x * 100} ${y * 100}h100v101h-100Z`, k.far); }); o += F(`M0 ${h * 100 - 100}h${w * 100}v100h-${w * 100}Z`, k.far); const y0 = full ? 400 : 200; o += L(`M100 ${y0}V${h * 100 - 100}M${w * 100 - 100} ${y0}V${h * 100 - 100}`, 8) + L(`M100 ${h * 100 - 100}H${w * 100 - 100}`, 8) + F(`M64 ${y0}h34v${h * 100 - 100 - y0}h-34Z`, shd(k.wall, .3)) + F(`M${w * 100 - 98} ${y0}h34v${h * 100 - 100 - y0}h-34Z`, shd(k.wall, .3)) + (full ? '' : F(`M0 0h64v200h-64ZM${w * 100 - 64} 0h64v200h-64Z`, k.far) + L(`M64 0V200M${w * 100 - 64} 0V200`, 7));
   /* the way out, with a mat */
-  const [ex, ey] = l.exitPos; o += F(`M${ex * 100} ${ey * 100 - 4}h100v104h-100Z`, k.floor) + L(`M${ex * 100} ${ey * 100}v100M${ex * 100 + 100} ${ey * 100}v100`, 8) + box(ex * 100 + 8, ey * 100 + 12, 84, 54, '#e0452f', TX(ex * 100 + 50, ey * 100 + 47, 22, 'EXIT', '#fff'), 5, 4) + F(`M${ex * 100 + 34} ${ey * 100 + 74}h32l-16 18Z`, '#ffcf33');
+  const [ex, ey] = l.exitPos; o += F(`M${ex * 100} ${ey * 100 - 4}h100v104h-100Z`, k.floor) + L(`M${ex * 100} ${ey * 100}v100M${ex * 100 + 100} ${ey * 100}v100`, 8) + box(ex * 100 + 8, ey * 100 + 12, 84, 54, '#e0452f', TX(ex * 100 + 50, ey * 100 + 47, l.exitT === 'LOBBY' ? 20 : 22, l.exitT || 'EXIT', '#fff'), 5, 4) + F(`M${ex * 100 + 34} ${ey * 100 + 74}h32l-16 18Z`, '#ffcf33');
   return o;
 };
 

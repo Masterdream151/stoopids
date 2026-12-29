@@ -179,7 +179,7 @@ const put = (x, y, v) => { map[y * W + x] = v; };
     /* landmarks */
     const block = (x, y, w, h) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { put(ox + x + a, oy + y + b, SOLID); keep.add(k(ox + x + a, oy + y + b)); } };
     const clear = (x, y, w, h, v = GROUND) => { for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const i = k(ox + x + a, oy + y + b); if (map[i] !== PATH) map[i] = v; keep.add(i); } };
-    const blds = LOCATIONS.filter(b => b.exteriorDoorPos.zone === z.id), evs = STREET.filter(e => e.zone === z.id && e.x !== undefined);
+    const blds = LOCATIONS.filter(b => b.exteriorDoorPos.zone === z.id && !b.late), evs = STREET.filter(e => e.zone === z.id && e.x !== undefined);
     clear(16, 5, 5, 5); road(18, 8, cx, cy, 0);
     if (!blds.some(b => b.replaces === 'stand')) { block(17, 6, 3, 2); objs.push({ x: ox + 17, y: oy + 7, k: 'stand', w: 3, h: 3 }); npcs.push({ kind: 'stand', x: ox + 18, y: oy + 7, zone: z.id, hidden: 1 }); }
     z.home = [ox + 18, oy + 8];
@@ -282,6 +282,12 @@ const put = (x, y, v) => { map[y * W + x] = v; };
     for (const a of [-1, 1]) if (at(ox + bx + a, oy + by) === WALL) set(bx + a, by, GROUND, 1); set(bx, by, GROUND); for (const [x, y] of LATE_BOSS[id].path) set(x, y, PATH, 1);
     objs.push({ x: ox + bx - 1, y: oy + by - 1, k: 'tent', w: 3, h: 3, c: j.c }); npcs.push({ kind: 'judge', key: id, x: ox + bx, y: oy + by, dir: 0, look: j.look });
   }
+  /* buildings that came later, like the clothes tower. Also stamped on last, so nothing that was already in the area moves */
+  for (const b of LOCATIONS) if (b.late) {
+    const e = b.exteriorDoorPos, z = ZONES[e.zone], ox = z.gx * ZW, oy = z.gy * ZH, [fx, fw] = b.facade, set = (x, y, v, open) => { put(ox + x, oy + y, v); PATCH[k(ox + x, oy + y)] = 0; seen[open ? 'add' : 'delete'](k(ox + x, oy + y)); };
+    for (let x = fx; x < fx + fw; x++) { for (let y = 1; y <= e.y; y++) set(x, y, SOLID); set(x, e.y + 1, PATH, 1); if (at(ox + x, oy + e.y + 2) !== PATH) set(x, e.y + 2, PATH, 1); }
+    set(e.x, e.y, DOOR); DOORS[(ox + e.x) + ',' + (oy + e.y)] = b; b.out = [ox + e.x, oy + e.y + 1];
+  }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === WALL) { const a = x % ZW, b = y % ZH, rim = !a || !b || a === ZW - 1 || b === ZH - 1; const zi = zoneAt(x, y).id, near = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => self.REACH.has((y + b) * W + x + a)); let v = Math.floor(hash(x, y, 12) * (rim ? 3 : 2)), can = 0;
     /* some scenery is a garbage can you can dig through; the rest is never drawn as one */
     if (!rim) { can = near && hash(x, y, 31) < (zi === 'stoop' ? .3 : .19); can = can || CANS.has(x + ',' + y); if (can) CANS.add(x + ',' + y); else if (zi === 'stoop') v = 1; else if (zi === 'rows') v = 0; }
@@ -371,6 +377,7 @@ ART.crop_park = [1, 1, kush];
 
 /* people. dir 0 down, 1 up, 2 left, 3 right */
 function person(lk, dir, fr = 0, crown = false) {
+  if (LOOKS[lk].fit) return wear(LOOKS[lk].fit, dir, fr, crown); /* somebody dressed out of fits.js */
   const l = LOOKS[lk], side = dir > 1, s = c => mix(c, K, .32), sw = fr ? 7 : 0, hc = l.hatc || '#e0452f';
   let o = `<ellipse cx="50" cy="126" rx="26" ry="7" fill="${K}" opacity=".22"/>`;
   const shoe = (x, y) => F(`M${x - 1} ${y - 5}h18v6h-18Z`, '#fffaf0');
