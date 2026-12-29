@@ -16,7 +16,7 @@ const CROWD = [
   { id: 2, x: 49, y: 67, w: 36, lid: '#c9321f', say: ['I can taste the sidewalk.', 'Which one of us is the left one?', 'My soul hurts. Get it? SOLE.'] },
   { id: 1, x: 25, y: 41, w: 51, lid: '#5fa840', more: () => cig(42, 82, 40, 16, 1) + puff(-6, 62, .7) + puff(-14, 46, .55) + puff(-4, 32, .4), say: ['Wait. What was I saying?', 'I have been standing here since Tuesday.', 'Is my face on?', 'You are so tall right now.'] }
 ];
-const TAGS = ['79 monsters. Zero good decisions.', 'Poke somebody.', 'Do not lick the toad.', 'Your ride is 5 minutes away.', 'The lamp is winning.', 'What day is it?', 'Drink some water.', 'Your mom called. You answered.'];
+const TAGS = ['80 monsters. Zero good decisions.', 'Poke somebody.', 'Do not lick the toad.', 'Your ride is 5 minutes away.', 'The lamp is winning.', 'What day is it?', 'Drink some water.', 'Your mom called. You answered.'];
 const HIGH = ['Sober', 'Is this even working?', 'Okay, a little something', 'Oh. There it is.', 'Everything is funny', 'So hungry right now', 'What were you saying?', 'You can hear colors', 'The floor is breathing', 'You forgot your own name', 'Greened out'];
 
 /* draw a monster with ruined eyes, then put the normal eyes back */

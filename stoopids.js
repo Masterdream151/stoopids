@@ -363,6 +363,7 @@ const VARIANTS = [null,
   { n: 'Weird', hue: 312, sat: 1.1, k: [1, .92, 1.12, 1], d: 'Do not make eye contact', s: 'Tougher, hits softer.' }];
 function sprite(id, o = {}) {
   if (DEX[id].legend) return `<img class="cr dr" src="legends/${id}.webp" alt="" draggable="false">`;
+  if (DEX[id].pic) return `<img class="cr pc" src="${DEX[id].pic}" alt="" draggable="false">`;
   const c = DEX[id], st = c.evo ? 0 : o.stage || 0, big = c.evo && o.stage, art = big ? c.evo[o.stage - 1].art : c.art;
   let extra = '', back = '';
   if (st === 2) back = `<circle cx="60" cy="60" r="61" fill="#ffcf33" opacity=".3"/>` + [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<path d="M60 60L${60 + 72 * Math.cos(i * .785)} ${60 + 72 * Math.sin(i * .785)}L${60 + 72 * Math.cos(i * .785 + .24)} ${60 + 72 * Math.sin(i * .785 + .24)}Z" fill="#ffcf33" opacity=".42"/>`).join('');

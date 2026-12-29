@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Stoopids</title>
-<meta name="description" content="79 monsters. Zero good decisions. An adults-only monster catching game.">
+<meta name="description" content="80 monsters. Zero good decisions. An adults-only monster catching game.">
 <meta name="rating" content="adult">
 <meta name="theme-color" content="#46227a">
 <meta property="og:title" content="Stoopids">
-<meta property="og:description" content="79 monsters. Zero good decisions. Adults only.">
+<meta property="og:description" content="80 monsters. Zero good decisions. Adults only.">
 <meta property="og:image" content="thumb.jpg">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -24,7 +24,7 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}button:dis
 button:focus-visible{outline:4px solid var(--sun);outline-offset:2px}
 .back{background:var(--sun);color:var(--ink);font-weight:900;font-size:17px;display:inline-flex;align-items:center;gap:8px;padding:4px 16px 4px 12px;flex:none}.back::before{content:"";width:13px;height:13px;border-left:5px solid var(--ink);border-bottom:5px solid var(--ink);transform:rotate(45deg);border-radius:2px;margin-left:4px}
 button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
-[hidden]{display:none!important}svg{display:block}.cr{width:100%;height:auto}
+[hidden]{display:none!important}/* a picture with words on it: turned back around, so they read the right way on your side too */ #me .cr.pc{transform:scaleX(-1)}svg{display:block}.cr{width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bk>span{animation:bk 1s ease-in-out infinite!important}.bk.won>span{animation-name:bkw!important}}
 </style>
 </head>
@@ -147,7 +147,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
   <section id="title" class="full">
     <div id="tbg" aria-hidden="true"></div>
     <h1>Stoopids</h1>
-    <p class="sub">79 monsters. Zero good decisions.</p>
+    <p class="sub">80 monsters. Zero good decisions.</p>
     <div id="cast" aria-hidden="true"></div>
     <div id="tbtn"><span id="tnote" hidden></span><div id="trank" hidden><button id="tAli"><small>Street Name/Alias</small><span id="tAliN"></span></button><button id="tRk">RANKINGS</button></div><button id="tLog" class="sun" hidden>Log in or sign up</button><button id="tGo" class="sun" disabled>Loading</button><div id="tmore"><button id="tNew" hidden>Start over</button><button id="tLoad" hidden>Load game</button><button id="tAcct" hidden>Account</button></div></div>
     <div id="gout" class="full" hidden><b>You greened out</b><p>Sit down. Drink some water. You are fine.</p></div>
@@ -266,6 +266,7 @@ button.sun{background:var(--sun)}button.tom{background:var(--tom);color:#fff}
 <script src="coolercrew.js"></script>
 <script src="watercrew.js"></script>
 <script src="toxics.js"></script>
+<script src="poppers.js"></script>
 <script src="frames.js"></script>
 <script src="fx.js"></script>
 <script src="title.js"></script>

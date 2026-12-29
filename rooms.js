@@ -30,6 +30,8 @@ function makeRooms(C) {
     const l = byId[id]; creak(); /* one room picture at a time, to go easy on phone memory */ for (const k in C.SPR) if (k.startsWith('room_') && k !== 'room_' + id && k !== 'room_' + L0?.id) delete C.SPR[k]; const [un] = await Promise.all([fade(), art(l)]); L0 = l; V = { won: {}, dryer: l.id === 'laundry' ? rnd(2, 5) : 0, from: V.from };
     for (const n of l.npcs) N[n.id] = { ...n, fx: n.x, fy: n.y, hx: n.x, hy: n.y, t: 1, next: 0 }; if (at) place(at[0], at[1], at[2]); else place(...l.spawnPos, 1);
     if (l.home) S().home = l.exteriorDoorPos.zone; C.input(); C.music(l.tune || 'walk'); C.goal(); un(); sign(l); trainT = performance.now() + 6000; C.save();
+    /* Manny asks as you walk in: the first time, and any time you have what he wants */
+    if (id === 'bodega' && !at && dealOn() && (!flag('Bdeal') || swimmers().length)) { await wait(650); await deal(); }
   }
   /* back to the exact doorstep, facing the street. The door only opens when you walk up into it, so it cannot pull you back in */
   async function leave() {
@@ -83,7 +85,7 @@ function makeRooms(C) {
     if (L0.id === 'pawn' && !S().crate) put('crate', 6, 4, calm ? 0 : Math.sin(now / 700) > .8 ? Math.sin(now / 25) * 1.5 : 0);
     const man = (spr, x, y, b) => { if (spr) g.drawImage(spr.c, x * T - ox - T * .06, (y + .94) * T - oy - T * 1.56 - b, T * 1.12, T * 1.12 * 1.55 * .9); };
     for (const q of L0.npcs) { const n = N[q.id], x = ease(n.fx, n.x, n.t), y = ease(n.fy, n.y, n.t), mv = n.t < 1; L1.push([y + (n.sit ? .02 : 0), () => { if (n.crit) return SW.critter(n, now, ox, oy, T); man(C.man(n.look, n.dir, mv && n.step ? 1 : 0), x, y - (n.sit ? .12 : 0), mv ? Math.abs(Math.sin(n.t * Math.PI)) * T * .06 : Math.sin(now / 500 + n.hx * 2) * 1); const m = MARK[n.id]?.(); if (m || n.alert) mark(x, y, now, n.alert ? '#ff3d6a' : m, n.alert ? 1.5 : 1, oy, ox); }]); }
-    const lead = C.alive()[0], tl = R0.tail, mv = R0.t < 1; if (lead && tl && (tl.x !== R0.x || tl.y !== R0.y)) { const s = C.crit(lead), x = ease(tl.fx, tl.x, R0.t), y = ease(tl.fy, tl.y, R0.t), b = mv ? Math.abs(Math.sin(R0.t * Math.PI)) * T * .12 : Math.sin(now / 400) * 1.2; if (s) L1.push([y - .01, () => { g.fillStyle = '#2a183638'; g.beginPath(); g.ellipse((x + .5) * T - ox, (y + .92) * T - oy, T * .32, T * .1, 0, 0, 7); g.fill(); g.save(); g.translate((x + .5) * T - ox, (y + .98) * T - oy - b); if (tl.f) g.scale(-1, 1); const k = DEX[lead.id].legend ? 1.6 : 1; g.drawImage(s.c, -T * .52 * k, -T * k, T * 1.04 * k, T * 1.04 * k); g.restore(); }]); }
+    const lead = C.alive()[0], tl = R0.tail, mv = R0.t < 1; if (lead && tl && (tl.x !== R0.x || tl.y !== R0.y)) { const s = C.crit(lead), x = ease(tl.fx, tl.x, R0.t), y = ease(tl.fy, tl.y, R0.t), b = mv ? Math.abs(Math.sin(R0.t * Math.PI)) * T * .12 : Math.sin(now / 400) * 1.2; if (s) L1.push([y - .01, () => { g.fillStyle = '#2a183638'; g.beginPath(); g.ellipse((x + .5) * T - ox, (y + .92) * T - oy, T * .32, T * .1, 0, 0, 7); g.fill(); g.save(); g.translate((x + .5) * T - ox, (y + .98) * T - oy - b); if (tl.f) g.scale(-1, 1); const k = DEX[lead.id].legend ? 1.6 : DEX[lead.id].pic ? 1.7 : 1; g.drawImage(s.c, -T * .52 * k, -T * k, T * 1.04 * k, T * 1.04 * k); g.restore(); }]); }
     L1.push([py, () => man(C.man(C.me(), R0.dir, mv && R0.t < .6 ? 1 : 0, S().crown), px, py, mv ? Math.abs(Math.sin(R0.t * Math.PI)) * T * .06 : 0)]);
     if (L0.id === 'station') { const a = C.SPR.rp_train, t = now - trainT; if (t > 3200) trainT = now + 11000 + Math.random() * 9000; else if (a && t > 0 && !calm) { const w = a.w * T; g.drawImage(a.c, W1 - ox - t / 3200 * (W1 + w), 3.95 * T - oy - a.h * T, w, a.h * T); if (t < 60 && !V.rum) { V.rum = 1; sfx.rumble(); } } else V.rum = 0; }
     L1.sort((a, b) => a[0] - b[0]); for (const [, f] of L1) f(); light(now, ox, oy, px, py, T);
@@ -114,7 +116,7 @@ function makeRooms(C) {
 
   /* what a yellow or red ! over somebody means: they have something going on */
   const MARK = {
-    manny: () => !flag('Bcat') && '#ffcf33', leon: () => !flag('Bload') && '#ffcf33', unc1: () => S().party[0] && !S().party[0].conf && '#ffcf33', trader: () => !S().crate && '#ffcf33',
+    manny: () => (!flag('Bcat') || dealOn() && swimmers().length > 0) && '#ffcf33', leon: () => !flag('Bload') && '#ffcf33', unc1: () => S().party[0] && !S().party[0].conf && '#ffcf33', trader: () => !S().crate && '#ffcf33',
     w0: () => !V.won.w0 && '#ff3d6a', w1: () => !V.won.w1 && '#ff3d6a', w2: () => !V.won.w2 && '#ff3d6a', cap: () => warm() === 3 && '#ffcf33', ...Object.fromEntries(DWELLERS.flat().map(w => ['sw' + w.id, () => !flag('SW' + w.id) && '#ff3d6a'])), s0: () => !V.won.s0 && '#ff3d6a', s1: () => !V.won.s1 && '#ff3d6a', s2: () => !V.won.s2 && '#ff3d6a'
   };
   const warm = () => ['w0', 'w1', 'w2'].filter(k => V.won[k]).length;
@@ -135,13 +137,35 @@ function makeRooms(C) {
   ];
   const dbl = () => { const c = {}; for (const m of [...S().party, ...S().box]) if (!DEX[m.id].legend) (c[m.id] ||= []).push(m); return Object.values(c).filter(l => l.length > 1).map(l => { const o = l.filter(m => !m.v && !(S().party.length < 2 && S().party.includes(m))).sort((a, b) => a.lv - b.lv)[0]; return o; }).filter(Boolean); };
 
+  /* ---------- Manny's trade: four chains, one shiny water Stoopid, one little bottle. See poppers.js ---------- */
+  const MANNY = 'Manny Behind the Glass', swimmers = () => [...S().party, ...S().box].filter(m => m.gold && DEX[m.id].water), spare = m => !S().party.includes(m) || S().party.some(q => q !== m && q.hp > 0);
+  const dealOn = () => S().ribbons.length >= 4 && !flag('Bpop');
+  async function deal() {
+    const l = swimmers(), first = !flag('Bdeal'); setFlag('Bdeal');
+    const c = await say(MANNY, [first ? 'Boss. BOSS. Come here. Closer. Not that close.' : 'Boss. You thought about it?', 'You got a shiny water Stoopid you would trade me? I just got some brand new product in from my Cuzin Abdul.'], l.length ? ['Yeah, I got one', 'Not today'] : ['I do not have one', 'Not today']);
+    if (c === 0 && !l.length) return say(MANNY, ['Then go swimming! It has to be from the water, and it has to be shiny.', 'Bring it here and the new product is yours. I am not selling it. I am only trading it.']); if (c !== 0) return say(MANNY, ['Okay. Okay. It is right here behind the glass when you are ready.']);
+    const m = await pickCard('Trade which one?', `Manny wants one shiny water Stoopid. You do not get it back.${l.every(spare) ? '' : ' One of these is the only one on your squad still standing, so it stays with you.'}`, l, spare); if (!m) return say(MANNY, ['Changed your mind. I respect it. I am sad, but I respect it.']);
+    if (await say('', [`Trade ${C.nm(m)}, level ${m.lv}, to Manny for good?`], ['Trade it', 'Keep it']) !== 0) return say(MANNY, ['Changed your mind. I respect it. I am sad, but I respect it.']);
+    const a = S().party.includes(m) ? S().party : S().box; a.splice(a.indexOf(m), 1); S().gave = m.id; setFlag('Bpop'); S().bag.poppers = 1; S().pop = POPSTEPS; C.save(true); sfx.catch(); sparkle = performance.now();
+    await say(MANNY, ['Look at this one SPARKLE. Get in the mop bucket, beautiful.', 'Here. Do not let the cat see it.']);
+    await sheet('You made the trade', `<div style="width:min(78%,270px);margin:4px auto 12px">${popArt()}</div><div class="credup"><small>You got a</small><b>${ITEMS.poppers.n}</b><small>${ITEMS.poppers.d}</small></div>`, 0, 'What is this?');
+    await say(MANNY, ['It is poppers!', 'It is a real hit at his Fire Island location!', 'Do not open it. Just keep it on you and walk around. It opens when it feels like it.']); C.save(true);
+  }
+  /* five minutes of walking later the cap comes off by itself. Everything is saved before anybody talks, so closing the game halfway costs nothing */
+  async function popOut() {
+    const s = S(), m = C.make(80, clamp(C.topLv(), DEX[80].lv, MAXLV)); s.pop = 0; s.bag.poppers = 0; addMon(m); C.save(true);
+    sfx.rumble(); await say('', ['Your pocket is shaking. The cap on the little bottle is spinning all by itself.', 'POP!']); const un = await C.flash('#ffb48a', calm ? 1 : 260); sfx.catch(); sparkle = performance.now(); un(); const n = DEX[80].name;
+    await sheet('Something came out', `<div style="width:min(100%,400px);margin:0 auto">${sprite(80)}</div><div class="credup"><small>Out of the bottle came</small><b>${n}</b><small>Level ${m.lv}</small></div><p style="margin-top:12px">${DEX[80].dex}</p><p class="note" style="margin-top:8px">${s.party.includes(m) ? 'He joined your squad.' : 'Your squad is full, so he is on your couch.'} There is only one of him.</p>`, 0, 'Hello?');
+    await say(n, ['WOOOOO! Is it hot out here? It is SO hot out here! My face is on FIRE!', 'You carried me for five whole minutes. Nobody has ever carried me for five whole minutes.', 'You get three wishes! The first one is... hold on. Hold on. I have to lie down.']); await say('', ['He fell over. He is fine. He does that.']); const cr = C.rep(700); toast(`${n} is yours. There is no other. +${C.big(cr)} street cred.`, 3600); C.goal(); C.save(true);
+  }
+
   /* ---------- every scene, by name ---------- */
   const ACT = {
     /* THE CORNER BODEGA */
     async bodega(n) {
-      const m = { n: 'Manny Behind the Glass' }, q = flag('Bcat');
+      const m = { n: 'Manny Behind the Glass' }, q = flag('Bcat'), D = dealOn();
       if (!q && !V.told) { V.told = 1; if (!flag('Bheard')) { setFlag('Bheard'); await lines(m, 'Something keeps robbing my chip rack. The cat saw everything. The cat did nothing.', 'Get it out of here and I will show you the back shelf.'); } }
-      const c = await say(m.n, [q ? pick(['What do you need, boss?', 'My favorite customer. Do not tell the others.', 'You break it, you name it.']) : 'What do you need? And watch the chip rack.'], q ? ['Shop', 'The back shelf', 'Nothing'] : ['Shop', 'Nothing']);
+      const c = await say(m.n, [q ? pick(['What do you need, boss?', 'My favorite customer. Do not tell the others.', 'You break it, you name it.']) : 'What do you need? And watch the chip rack.'], (q ? ['Shop', 'The back shelf'] : ['Shop']).concat(D ? ['About that trade'] : [], 'Nothing')); if (D && c === (q ? 2 : 1)) return deal();
       if (c === 0) return shopSheet('The Corner Bodega', 'Pass the bread through the little hole.', ['bec', 'tea', 'loosey', 'bootleg', 'basket', ...(S().ribbons.length ? ['picnic'] : []), 'food', 'mint', ...(S().ribbons.length ? ['revive'] : [])], C.price);
       if (q && c === 1) return shopSheet('The back shelf', 'You did not see this shelf. 40% off.', ['golden', 'feed', 'revive', 'phone', 'brass', 'bail', 'bec'], k => Math.min(C.price(k), Math.round(ITEMS[k].cost * .6 / 5) * 5));
     },
@@ -281,7 +305,7 @@ function makeRooms(C) {
   const coin = up => new Promise(r => { const e = $('coinflip'), face = i => i ? `<circle cx="50" cy="50" r="44" fill="#ffcf33" stroke="${K}" stroke-width="6"/>${L('M34 64Q50 34 66 64M50 38V28', 6)}` : `<circle cx="50" cy="50" r="44" fill="#ffcf33" stroke="${K}" stroke-width="6"/>${eye(38, 44, 6) + eye(62, 44, 6)}${L('M34 64Q50 76 66 64', 5)}`; e.innerHTML = `<svg viewBox="0 0 100 100">${face(up)}</svg>`; e.hidden = false; sfx.item(); const a = calm || self.FAST ? Promise.resolve() : e.firstChild.animate([{ transform: 'translateY(0) scaleX(1)' }, ...[...Array(9)].map((_, i) => ({ transform: `translateY(${-150 * Math.sin((i + 1) / 10 * Math.PI)}px) scaleX(${i % 2 ? 1 : .08})` })), { transform: 'none' }], { duration: 900, easing: 'linear' }).finished; a.then(() => setTimeout(() => { e.hidden = true; r(); }, self.FAST ? 0 : 650)); });
 
   /* every step, inside or out: the crate gets closer to waking up */
-  function step() { const s = S(); if (s.crate > 0 && !--s.crate) return hatch; return null; }
+  function step() { const s = S(); if (s.crate > 0 && !--s.crate) return hatch; if (s.pop > 0 && s.bag.poppers) { if (!--s.pop) return popOut; if (POPTALK[s.pop]) toast(POPTALK[s.pop], 2800); } return null; }
   async function hatch() {
     const r = Math.random(), s = S(); let m, t; sfx.rumble(); await say('', ['The mystery crate is shaking. The mystery crate is SCREAMING.']);
     if (r < .42) { m = C.make(roll([[34, 2], [18, 2], [50, 2], [12, 3], [26, 2], [48, 3], [55, 3], [10, 2], [21, 2], [1, 1], [2, 1], [3, 1]]), near(4, 8), Math.random() < .2 ? { gold: 1 } : {}); t = 'Oh. OH. This one is a PROBLEM. In a good way.'; }
@@ -312,5 +336,5 @@ function makeRooms(C) {
   }
   const hint = () => L0.sewer ? SW.hint() : L0.id === 'bodega' && !flag('Bcat') ? 'Something is eating the chip rack. Go look.' : L0.id === 'laundry' && !flag('Bload') ? 'Open the dryer that shakes. Leon wants quarters.' : L0.id === 'rec' ? warm() === 3 ? 'Three in a row! Go see Coach Sweatpants.' : `Warm-ups beaten: ${warm()} of 3. Leaving resets it.` : L0.hint;
   const SW = makeSewer(C, { R: R0, enter, trigAt, roll, get room() { return L0; }, get V() { return V; }, shut: () => { L0 = null; $('sign').classList.remove('on'); } }); Object.assign(ACT, SW.ACTS);
-  return { SW, get on() { return !!L0; }, get id() { return L0?.id; }, enter, leave, out, frame, act, tap, street, walked, drawStreet, scene, label, done, byId, ACT, EV, R: R0, N, get V() { return V; }, place, hatch, canGo, goal: () => [L0.name, hint()], get tune() { return L0 ? L0.tune || 'walk' : 'walk'; } };
+  return { SW, dealOn, get on() { return !!L0; }, get id() { return L0?.id; }, enter, leave, out, frame, act, tap, street, walked, drawStreet, scene, label, done, byId, ACT, EV, R: R0, N, get V() { return V; }, place, hatch, canGo, goal: () => [L0.name, hint()], get tune() { return L0 ? L0.tune || 'walk' : 'walk'; } };
 }
