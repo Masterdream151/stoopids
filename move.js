@@ -35,3 +35,22 @@
     fetch(OLD, { signal: c.signal, cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(x => { clearTimeout(t); if (!x.includes('stoopids-move-ok')) return hide(); const n = [...crypto.getRandomValues(new Uint8Array(10))].map(b => (b % 36).toString(36)).join(''); L.setItem(FLAG, `${tries + 1}:${n}`); location.replace(OLD + '#' + n); }).catch(hide);
   } catch (e) { hide(); }
 })();
+
+/* ------------------------------------------------------------------
+   OLD COPIES: phones hang on to a page for days. When somebody is on the
+   title screen and a newer version is up, load it. Never during a game,
+   never with a window open, and only once per version.
+   ------------------------------------------------------------------ */
+(() => {
+  const mine = document.querySelector('meta[name="build"]')?.content, $ = id => document.getElementById(id); if (!mine || !/^https?:/.test(location.protocol)) return; let last = 0;
+  const idle = () => { const t = $('title'), a = $('age'); return t && !t.hidden && (!a || a.hidden) && ['menu', 'sheet'].every(k => !$(k) || $(k).hidden); };
+  const look = async () => {
+    if (document.hidden || !idle() || Date.now() - last < 30000) return; last = Date.now();
+    try {
+      const r = await fetch('build.txt?' + last, { cache: 'no-store' }); if (!r.ok) return; const now = (await r.text()).trim();
+      if (!/^[0-9a-f]{10}$/.test(now) || now === mine || !idle() || sessionStorage.getItem('stoopidsbuild') === now) return;
+      sessionStorage.setItem('stoopidsbuild', now); location.reload();
+    } catch (e) {}
+  };
+  addEventListener('load', () => setTimeout(look, 600)); addEventListener('pageshow', e => { if (e.persisted) look(); }); document.addEventListener('visibilitychange', look); setInterval(look, 60000);
+})();
