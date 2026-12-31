@@ -288,6 +288,8 @@ const put = (x, y, v) => { map[y * W + x] = v; };
     for (let x = fx; x < fx + fw; x++) { for (let y = 1; y <= e.y; y++) set(x, y, SOLID); set(x, e.y + 1, PATH, 1); if (at(ox + x, oy + e.y + 2) !== PATH) set(x, e.y + 2, PATH, 1); }
     set(e.x, e.y, DOOR); DOORS[(ox + e.x) + ',' + (oy + e.y)] = b; b.out = [ox + e.x, oy + e.y + 1];
   }
+  /* roads used to run right through some corner stores, so you could end up standing inside the counter */
+  for (const n of npcs) if (n.kind === 'stand') for (let a = -1; a < 2; a++) for (let b = 0; b < 2; b++) { const i = k(n.x + a, n.y - b); map[i] = SOLID; PATCH[i] = 0; seen.delete(i); }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (at(x, y) === WALL) { const a = x % ZW, b = y % ZH, rim = !a || !b || a === ZW - 1 || b === ZH - 1; const zi = zoneAt(x, y).id, near = [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => self.REACH.has((y + b) * W + x + a)); let v = Math.floor(hash(x, y, 12) * (rim ? 3 : 2)), can = 0;
     /* some scenery is a garbage can you can dig through; the rest is never drawn as one */
     if (!rim) { can = near && hash(x, y, 31) < (zi === 'stoop' ? .3 : .19); can = can || CANS.has(x + ',' + y); if (can) CANS.add(x + ',' + y); else if (zi === 'stoop') v = 1; else if (zi === 'rows') v = 0; }

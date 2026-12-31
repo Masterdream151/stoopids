@@ -57,6 +57,8 @@ function bestMoves(id, lv) {
 const make = (id, lv, o = {}) => { const m = { id, lv, xp: 0, moves: bestMoves(id, lv), st: null, ...o }; m.hp = maxhp(m); m.f = stageOf(m); return m; };
 const eff = (t, d) => TYPES[t].beats.includes(d) ? 1.6 : TYPES[d].beats.includes(t) ? .6 : 1;
 const heal = m => { m.hp = maxhp(m); m.st = null; };
+/* corner stores and Granny fix everybody, the ones in the stash too */
+const hurtOne = m => m.hp < maxhp(m) || !!m.st, healAll = () => { const was = S.party.some(hurtOne); [...S.party, ...S.box].forEach(heal); return was; };
 const alive = () => S.party.filter(m => m.hp > 0);
 const formName = m => form(m).name, nm = m => m.nick || (VARIANTS[m.v] ? VARIANTS[m.v].n + ' ' : '') + form(m).name, cleanNick = t => String(t || '').replace(/[^\p{L}\p{N} .!?'-]/gu, '').trim().slice(0, 14), tcol = t => TYPES[t].c;
 const tag = t => `<span class="tag" style="background:${TYPES[t].d}">${t}</span>`;
@@ -89,7 +91,7 @@ const readLocal = () => { try { const s = JSON.parse(localStorage.getItem(KEY));
 const adopt = s => { const old = s.mv !== MAPV; S = Object.assign(fresh(), s, cleanFits(s));
   /* a game from before ranks took more: keep the rank, and keep every Stoopid just as close to its next level */
   if (s.rk === undefined) { S.rk = Math.max(oldRank(S.cred), rankOf(S.cred)); S.step = stepOf(S.cred); for (const m of [...S.party, ...S.box]) if (DEX[m.id]) m.xp = Math.min(Math.floor((m.xp || 0) * need(m.lv) / oldNeed(m.lv)), need(m.lv) - 1); }
-  if (old) { S.mv = MAPV; [S.x, S.y] = (ZONES[S.home] || ZONES.stoop).home; S.dir = 0; } S.lair = { ...S.lair }; S.party = S.party.filter(m => DEX[m.id]); S.box = S.box.filter(m => DEX[m.id]); for (const m of [...S.party, ...S.box]) m.hp = clamp(m.hp, 0, maxhp(m)); for (const m of S.box) { m.f = stageOf(m); markForm(m); } if (S.alias) setAlias(S.alias); };
+  if (old) { S.mv = MAPV; [S.x, S.y] = (ZONES[S.home] || ZONES.stoop).home; S.dir = 0; } else if (at(S.x, S.y) === SOLID) { [S.x, S.y] = zoneAt(S.x, S.y).home; S.dir = 0; } S.lair = { ...S.lair }; S.party = S.party.filter(m => DEX[m.id]); S.box = S.box.filter(m => DEX[m.id]); for (const m of [...S.party, ...S.box]) m.hp = clamp(m.hp, 0, maxhp(m)); for (const m of S.box) { m.f = stageOf(m); markForm(m); } if (S.alias) setAlias(S.alias); };
 /* ---------- street names and RANKINGS, on your own website only: see BOARD in account.js ---------- */
 const NAMEMAX = 16, tidyName = n => String(n ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} .,'!?$&*_+-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAMEMAX).trim();
 /* cursing is fine, slurs are not */
@@ -590,7 +592,7 @@ async function battle(o) {
   if (over === 'win') { const g = o.trainer ? Math.round(foes[foes.length - 1].lv * (o.judge ? 40 : 18)) : rnd(4, 8) + foe.lv * 2; const got = Math.round(g / 2 * (robbed ? 1.5 : 1) * (rank() >= 3 ? 1.25 : 1) * (S.beat.Bbadge ? 1.1 : 1) * (S.bag.tooth ? 1.15 : 1)); S.coins += got; sfx.item(); await bmsg(o.trainer ? `You beat ${o.trainer.n} and got ${got} bread!` : `You found ${got} bread.`, 1000); }
   if (over === 'lose') await bmsg('Your whole squad is out cold...', 1500);
   const u2 = await flash(); $('battle').hidden = true; mode = 'walk'; music(ROOMS.tune);
-  let face = 0, mug = null; const bailed = over === 'lose' && S.bag.bail > 0; if (over === 'lose') mug = book(me, foe, [o.gang, foe.id === 56 && 'needles', o.judge && 'judge', o.legend && 'legend', TRIP.on() && 'trip', robbed && 'mask', o.trainer ? 'trainer' : 'wild'].filter(Boolean), o.trainer?.n || nm(foe), bailed); if (bailed) { S.bag.bail--; S.party.forEach(heal); } else if (over === 'lose') { face = lose(Math.min(S.cred * .1, 100 + topLv() * 25)); /* a tenth, but never your whole savings */ S.coins -= Math.min(Math.ceil(S.coins * .1), topLv() * 25); S.party.forEach(heal); go(...ZONES[S.home].home); } u2(); goal(); save(true);
+  let face = 0, mug = null; const bailed = over === 'lose' && S.bag.bail > 0; if (over === 'lose') mug = book(me, foe, [o.gang, foe.id === 56 && 'needles', o.judge && 'judge', o.legend && 'legend', TRIP.on() && 'trip', robbed && 'mask', o.trainer ? 'trainer' : 'wild'].filter(Boolean), o.trainer?.n || nm(foe), bailed); if (bailed) { S.bag.bail--; healAll(); } else if (over === 'lose') { face = lose(Math.min(S.cred * .1, 100 + topLv() * 25)); /* a tenth, but never your whole savings */ S.coins -= Math.min(Math.ceil(S.coins * .1), topLv() * 25); healAll(); go(...ZONES[S.home].home); } u2(); goal(); save(true);
   if (mug) await busted(mug);
   if (bailed) await say('', ['Your bail money covered it. Everybody is out, everybody is healed, and nobody is talking about it.']); else if (over === 'lose') await say('Corner store', ['You dragged your squad back here. The guy at the counter did not even look up. Everyone is healed.', ...(face ? [`Everybody heard about it, too. You lost ${big(face)} street cred.`] : [])]);
   return over;
@@ -785,7 +787,9 @@ let held = -1, path = [], last = 0, bumpT = 0, busy = false;
 const npcAt = (x, y) => npcs.find(n => (n.kind === 'legend' ? Math.abs(n.x - x) < 2 && (y === n.y || y === n.y - 1) && legendIn(n.zone) : n.x === x && n.y === y) && !(n.kind === 'gate' && isOpen(n.to)) && !(n.off && n.off()));
 const doorAt = (x, y) => { const b = DOORS[x + ',' + y]; return b ? { kind: 'door', x, y, b } : null; };
 /* tapping anywhere on a building means its door */
-const shopAt = (x, y) => { for (const k in DOORS) { const b = DOORS[k], [dx, dy] = k.split(',').map(Number), l = dx - b.exteriorDoorPos.x + b.facade[0]; if (x >= l && x < l + b.facade[1] && y <= dy && y > dy - 4 && at(x, y) !== PATH) return { x: dx, y: dy }; } return null; };
+/* the counter is three tiles wide, and all of it is the store */
+const standAt = (x, y, up = 0) => npcs.find(n => n.kind === 'stand' && Math.abs(n.x - x) < 2 && y <= n.y && y >= n.y - up);
+const shopAt = (x, y) => { const s = standAt(x, y, 2); if (s && at(x, y) !== PATH) return s; for (const k in DOORS) { const b = DOORS[k], [dx, dy] = k.split(',').map(Number), l = dx - b.exteriorDoorPos.x + b.facade[0]; if (x >= l && x < l + b.facade[1] && y <= dy && y > dy - 4 && at(x, y) !== PATH) return { x: dx, y: dy }; } return null; };
 /* with Granny Smoke's flippers on, water is just a slower street */
 const swims = () => S.bag.flippers > 0, wet = (x, y) => at(x, y) === WATER;
 const canGo = (x, y) => { const t = at(x, y); return t !== WALL && (t !== WATER || swims()) && t !== SOLID && t !== DOOR && !npcAt(x, y); };
@@ -963,7 +967,7 @@ async function starter() {
   if (k < 0) { el.hidden = true; mode = 'walk'; return 0; }
   const id = ids[k]; S.party.push(make(id, 5)); S.caught[id] = S.seen[id] = 1; S.bag.basket += 8; S.bag.food += 3; el.hidden = true; mode = 'walk'; sfx.catch(); goal(); save(true); return id;
 }
-function facing() { const x = S.x + D4[S.dir][0], y = S.y + D4[S.dir][1]; return npcAt(x, y) || canAt(x, y) || doorAt(x, y); }
+function facing() { const x = S.x + D4[S.dir][0], y = S.y + D4[S.dir][1]; return npcAt(x, y) || canAt(x, y) || doorAt(x, y) || standAt(x, y); }
 function interact() { if (ROOMS.on) return ROOMS.act(); const n = facing(); if (n && !busy) guard(() => talk(n)); }
 /* ---------- garbage cans. Every one fills back up after a while ---------- */
 const canAt = (x, y) => CANS.has(x + ',' + y) ? { kind: 'can', x, y, key: x + ',' + y } : null, dug = k => S.dug[k] > Date.now() - REFILL;
@@ -1014,12 +1018,12 @@ async function talk(n) {
     if (!S.party.length) { await say(n.n, ['There you are, baby. The whole city lost its mind. The furniture is walking. A pigeon asked me for rent.', 'We call them Stoopids. You cannot reason with them. You can, however, put them in a bag.', 'I found three on my stoop this morning. Take one. I have a prescription to pick up.']); const id = await starter(); if (!id) return say(n.n, ['Take your time. I am not going anywhere. My hip.']); await say(n.n, [`${DEX[id].name}! That one ate my remote.`, 'Here are 8 black bags and some chips. Walk through the tall weeds to find wild ones.', `Win chains from the eight Block Bosses, and fill your Rap Sheet with all ${ROSTER.length}. Big Stoop is on Brownstone Row, northwest of here.`, 'One more thing. Five legends live in this city. If the ground shakes, run. Or do not. You look like you do not listen.']); if (atRisk()) toast('Before you stop playing, press Back, then Save game.', 5000); return; }
     if (S.ribbons.length >= 3 && !swims()) return flippers(n);
     if (nCaught() >= ROSTER.length && !S.crown) { S.crown = 1; save(true); sfx.catch(); return say(n.n, ['All ' + ROSTER.length + '? Every single one of those idiots? I need to sit down. I am sitting down. I need to sit down MORE.', 'This crown was mine back in the day. Do not ask what I was queen of. It is yours now.']); }
-    S.party.forEach(heal); sfx.heal(); save(true); return say(n.n, [`You found ${nCaught()} of ${ROSTER.length}. Come here, you all look terrible. There. Good as new.`, ROOMS.dealOn() && Math.random() < .5 ? 'Manny at the Corner Bodega keeps asking about you. He is whispering. That man does not whisper.' : Math.random() < .6 ? rumour() : pick(['Street beats Drip. Drip beats Trippin. The move buttons tell you what is strong, so read them.', 'Stuck on a boss? Bring the class that beats theirs, and a few bags of chips.', 'The Crumb Boys took over the Bodega Blocks, south of the park. Grown men in orange, fighting over bread. Somebody should take that turf from them.', 'Street cred is everything out here. If they know your name, half the fight is over. Try that Flex button.', 'Check the garbage cans, baby. People in this neighborhood hide everything in the garbage. I would know.', 'Did you use the map yet? You can hop to any place you have been. I wish my knees worked like that.'])]);
+    healAll(); sfx.heal(); save(true); return say(n.n, [`You found ${nCaught()} of ${ROSTER.length}. Come here, you all look terrible. There. Good as new.`, ROOMS.dealOn() && Math.random() < .5 ? 'Manny at the Corner Bodega keeps asking about you. He is whispering. That man does not whisper.' : Math.random() < .6 ? rumour() : pick(['Street beats Drip. Drip beats Trippin. The move buttons tell you what is strong, so read them.', 'Stuck on a boss? Bring the class that beats theirs, and a few bags of chips.', 'The Crumb Boys took over the Bodega Blocks, south of the park. Grown men in orange, fighting over bread. Somebody should take that turf from them.', 'Street cred is everything out here. If they know your name, half the fight is over. Try that Flex button.', 'Check the garbage cans, baby. People in this neighborhood hide everything in the garbage. I would know.', 'Did you use the map yet? You can hop to any place you have been. I wish my knees worked like that.'])]);
   }
   if (n.kind === 'talk') return say(n.n, n.lore ? ['Five legends: the train, the rooster, the couch god, the speaker and the chain. One of each.', 'They never hide in the weeds. Each one has a spot way off the road, and if you fight it and do not bag it, it moves.', rumour()] : n.lines);
   if (n.kind === 'gate') return barricade(n);
   if (!S.party.length) return say('', ['Granny Smoke wants to see you first. She is right by the crossroads.']);
-  if (n.kind === 'stand') { S.home = n.zone; S.party.forEach(heal); sfx.heal(); save(true); return shop(); }
+  if (n.kind === 'stand') { S.home = n.zone; healAll(); sfx.heal(); save(true); return shop(); }
   if (n.kind === 'gang') { if (tamed(n)) return say(n.who.n, [Math.random() < .5 ? n.who.bye : pick(GANGS[n.gang].beat)]); if (!alive().length) return; return fightGang(n); }
   if (n.kind === 'caller') return caller(n);
   if (n.kind === 'judge') return fightJudge(n);
@@ -1327,7 +1331,7 @@ const grid = moveGrid(b, m);
 }
 
 /* the buildings and street events live in rooms.js. This is everything they are allowed to touch */
-const ROOMS = makeRooms({ $, g, say, sheet, toast, sfx, beep, ITEMS, MAXLV, DEX, rnd, pick, clamp, wait, calm, make, battle, heal, alive, topLv, rep, nm, formName, stageOf, markForm, card, price, big, give, storeSheet, itemRow, shinyMul, save, goal: () => goal(), guard, flash, raster, wrap, SPR, glint, go, music, cleanNick, zoneIn: z => { P.zone = z; },
+const ROOMS = makeRooms({ $, g, say, sheet, toast, sfx, beep, ITEMS, MAXLV, DEX, rnd, pick, clamp, wait, calm, make, battle, heal, healAll, alive, topLv, rep, nm, formName, stageOf, markForm, card, price, big, give, storeSheet, itemRow, shinyMul, save, goal: () => goal(), guard, flash, raster, wrap, SPR, glint, go, music, cleanNick, zoneIn: z => { P.zone = z; },
   man: manSpr, crit: critSpr, me: meKey, warm: warmMe, dressMe, fitPrice, look: i => lookKey(i, myWear(), S.look && { ...S.look, hair: 'cut', hat: '' }), zone: () => zoneAt(S.x, S.y),
   get S() { return S; }, get T() { return T; }, get vw() { return vw; }, get vh() { return vh; }, get dpr() { return dpr; }, get mode() { return mode; }, get busy() { return busy; },
   want: () => { const d = nudge >= 0 ? nudge : held; nudge = -1; return d; }, input: () => { path = []; nudge = -1; held = padD >= 0 ? padD : down.length ? down[down.length - 1] : -1; },

@@ -29,7 +29,7 @@ function makeRooms(C) {
   async function enter(id, at) {
     const l = byId[id]; creak(); /* one room picture at a time, to go easy on phone memory */ for (const k in C.SPR) if (k.startsWith('room_') && k !== 'room_' + id && k !== 'room_' + L0?.id || /^rp_(dm|mir|fp)_/.test(k) && !l.fit) delete C.SPR[k]; const [un] = await Promise.all([fade(), art(l)]); L0 = l; V = { won: {}, dryer: l.id === 'laundry' ? rnd(2, 5) : 0, from: V.from };
     for (const n of l.npcs) N[n.id] = { ...n, fx: n.x, fy: n.y, hx: n.x, hy: n.y, t: 1, next: 0 }; if (at) place(at[0], at[1], at[2]); else place(...l.spawnPos, 1);
-    if (l.home) S().home = l.exteriorDoorPos.zone; C.input(); C.music(l.tune || 'walk'); C.goal(); un(); sign(l); trainT = performance.now() + 6000; C.save();
+    if (l.home) S().home = l.exteriorDoorPos.zone; C.input(); C.music(l.tune || 'walk'); C.goal(); un(); sign(l); trainT = performance.now() + 6000; if (l.id === 'bodega' && C.healAll()) { sfx.heal(); /* after the Now entering sign gets out of the way */ setTimeout(() => L0 === l && toast('Your whole squad is healed.', 2200), 2700); } C.save();
     /* Manny asks as you walk in: the first time, and any time you have what he wants */
     if (id === 'bodega' && !at && dealOn() && (!flag('Bdeal') || swimmers().length)) { await wait(650); await deal(); }
   }
@@ -176,9 +176,10 @@ function makeRooms(C) {
     /* THE CORNER BODEGA */
     async bodega(n) {
       const m = { n: 'Manny Behind the Glass' }, q = flag('Bcat'), D = dealOn();
+      /* this is The Block's corner store, so it heals like all the others */ if (C.healAll()) { sfx.heal(); toast('Your whole squad is healed.', 2200); C.save(); }
       if (!q && !V.told) { V.told = 1; if (!flag('Bheard')) { setFlag('Bheard'); await lines(m, 'Something keeps robbing my chip rack. The cat saw everything. The cat did nothing.', 'Get it out of here and I will show you the back shelf.'); } }
       const c = await say(m.n, [q ? pick(['What do you need, boss?', 'My favorite customer. Do not tell the others.', 'You break it, you name it.']) : 'What do you need? And watch the chip rack.'], (q ? ['Shop', 'The back shelf'] : ['Shop']).concat(D ? ['About that trade'] : [], 'Nothing')); if (D && c === (q ? 2 : 1)) return deal();
-      if (c === 0) return shopSheet('The Corner Bodega', 'Pass the bread through the little hole.', ['basket', 'picnic', 'bootleg', 'food', 'mint', 'tea', 'slice', 'bec', 'revive', 'loosey'], C.price);
+      if (c === 0) return shopSheet('The Corner Bodega', 'Your squad is all healed up. Pass the bread through the little hole.', ['basket', 'picnic', 'bootleg', 'food', 'mint', 'tea', 'slice', 'bec', 'revive', 'loosey'], C.price);
       if (q && c === 1) return shopSheet('The back shelf', 'You did not see this shelf. A quarter off.', ['blue', 'golden', 'duffel', 'revive', 'feed', 'bec', 'rice', 'salts', 'energy', 'gummy', 'brass', 'bail', 'phone', 'taser', 'rocket'], k => Math.min(C.price(k), Math.round(ITEMS[k].cost * .75 / 5) * 5));
     },
     async chipRack(n) {
