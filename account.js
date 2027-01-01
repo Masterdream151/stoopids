@@ -40,6 +40,8 @@
     let thin = false;
     self.BOARD = {
       get id() { return me?.uid || gh?.uid || ''; },
+      /* this game is saved on an account that is not logged in here, so its line is already up there */
+      get held() { try { return !me && +localStorage.getItem('stoopidssync') > 0; } catch (e) { return false; } },
       async post({ name, cred, bagged, shiny, rank }) {
         const mine = !!me, t = mine ? await token() : await gtoken(1), id = mine ? me?.uid : gh?.uid; if (!id) return;
         const int = v => ({ integerValue: String(v) }), base = { name: { stringValue: name }, cred: int(cred), at: int(packAt(bagged, shiny, rank)) }, put = fields => call(RK(id), { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ fields }) });

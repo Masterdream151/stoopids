@@ -104,7 +104,7 @@ const nBagged = () => ROSTER.filter(c => S.caught[c.id]).length, nShiny = () => 
 /* puts your line on the RANKINGS. Quiet unless it is told to be loud; true once it is up there */
 async function rankMe(now, loud) {
   if (!self.BOARD || !alias() || posting || self.ACCOUNT?.in && (!cloudReady || newer)) return false; const name = alias(), cred = clamp(Math.round(S.cred) || 0, 0, 99999999), bagged = nBagged(), shiny = nShiny(), rk = rank(), k = () => [BOARD.id, name, cred, bagged, shiny, rk].join('|');
-  if (posted === k()) return true; if (!now && Date.now() - postAt < 60000) return false; posting = true; postAt = Date.now(); let err = null;
+  if (BOARD.held) { if (loud) throw Object.assign(new Error('Log in first.'), { code: 'LOGIN' }); return false; } if (posted === k()) return true; if (!now && Date.now() - postAt < 60000) return false; posting = true; postAt = Date.now(); let err = null;
   try { await BOARD.post({ name, cred, bagged, shiny, rank: rk }); posted = k(); } catch (e) { err = e; } posting = false; if (err && loud) throw err; return !err;
 }
 const boardSay = e => e.code === 'OFFLINE' ? e.message : 'RANKINGS are not open yet. They are coming soon.';
@@ -115,7 +115,7 @@ const askAlias = () => sheet('Street Name/Alias', `<p>What do they call you out 
     e.preventDefault(); const v = tidyName(i.value); if ([...v].length < 2) { n.textContent = 'Use at least 2 letters or numbers.'; sfx.miss(); return; } if (badName(v)) { n.textContent = 'Not that one. Pick another.'; sfx.miss(); return; }
     g.disabled = true; n.textContent = 'Putting you on the board...'; setAlias(v); if (S.party.length) save(true); i.blur(); let msg = `You are on the RANKINGS, ${v}.`;
     for (let t = 0; posting && t < 40; t++) await new Promise(r => setTimeout(r, 100));
-    try { if (!await Promise.race([rankMe(true, true), new Promise(r => setTimeout(r, 6000, false))])) msg = `Got it, ${v}. You will be on the RANKINGS in a minute.`; } catch (x) { msg = x.code === 'OFFLINE' ? `Got it, ${v}. You go on the RANKINGS when the internet is back.` : `Got it, ${v}. RANKINGS are not open yet, so you go on there once they are.`; }
+    try { if (!await Promise.race([rankMe(true, true), new Promise(r => setTimeout(r, 6000, false))])) msg = `Got it, ${v}. You will be on the RANKINGS in a minute.`; } catch (x) { msg = x.code === 'LOGIN' ? `Got it, ${v}. Log in and the RANKINGS will show it.` : x.code === 'OFFLINE' ? `Got it, ${v}. You go on the RANKINGS when the internet is back.` : `Got it, ${v}. RANKINGS are not open yet, so you go on there once they are.`; }
     sfx.catch(); done(true); toast(msg, 3400); nameSaid = Date.now();
   };
 });
@@ -125,19 +125,24 @@ const BOARDS = [
   { k: 'bagged', t: 'Bagged', u: 'Stoopids bagged', of: 1, mine: () => nBagged() },
   { k: 'shiny', t: 'Shiny', u: 'shiny ones bagged', of: 1, mine: () => nShiny() }
 ];
+/* the same street name, spelled the same, with the same score is one player on two devices: show one line. Yours wins, then the better rank */
+function oneEach(rows) {
+  const seen = new Map(), best = (a, b) => a.id === BOARD.id ? a : b.id === BOARD.id ? b : (b.rank || 0) - (a.rank || 0) > 0 ? b : a;
+  for (const r of rows) { const k = r.n + '|' + tidyName(r.name), o = seen.get(k); seen.set(k, o ? best(o, r) : r); } return [...seen.values()];
+}
 const TURN = 5000, HOLD = 12000; let boardAt = 0;
 async function rankings() {
   let live = true, timer = 0;
-  const go = await sheet('RANKINGS', `<div id="rkY"></div><div id="rkT" class="lbt" role="group" aria-label="Pick a list">${BOARDS.map((q, i) => `<button data-b="${i}">${q.t}<i></i></button>`).join('')}</div><h3 id="rkH" class="lbh"></h3><div id="rkL"><p>Asking around...</p></div><p class="note" style="margin-top:14px">Top 50 everywhere. Yours updates by itself while you play. The list changes every 5 seconds. Touch it and it waits for you. Each Stoopid counts once, so doubles do not add up.</p>`, async (b, done) => {
+  const go = await sheet('RANKINGS', `<div id="rkY"></div><div id="rkT" class="lbt" role="group" aria-label="Pick a list">${BOARDS.map((q, i) => `<button data-b="${i}">${q.t}<i></i></button>`).join('')}</div><h3 id="rkH" class="lbh"></h3><div id="rkL"><p>Asking around...</p></div><p class="note" style="margin-top:14px">Top 50 everywhere. Yours updates by itself while you play. The list changes every 5 seconds. Touch it and it waits for you. Each Stoopid counts once, so doubles do not add up. The same name with the same score only shows once.</p>`, async (b, done) => {
     const L = b.querySelector('#rkL'), H = b.querySelector('#rkH'), tabs = [...b.querySelectorAll('[data-b]')], el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, name = alias(), got = {};
-    const y = b.querySelector('#rkY'), me = el('div', 'rkme'), who = el('div'), mineL = el('small'); who.append(el('small', '', 'Your street name'), el('b', '', name || 'Nobody knows you yet'), mineL); const ch = el('button', '', name ? 'Change' : 'Pick one'); ch.onclick = () => { sfx.tap(); done('name'); }; me.append(who, ch); y.append(me);
+    const y = b.querySelector('#rkY'), me = el('div', 'rkme'), who = el('div'), mineL = el('small'); who.append(el('small', '', 'Your street name'), el('b', '', name || 'Nobody knows you yet'), mineL); const ch = el('button', '', name ? 'Change' : 'Pick one'); ch.onclick = () => { sfx.tap(); done('name'); }; me.append(who, ch); y.append(me); if (BOARD.held) { const w = el('p', 'note', 'Your spot is on your account. Log in to keep it moving.'); w.style.margin = '-4px 2px 14px'; y.append(w); }
     const list = q => {
       const T = got[q.k]; L.textContent = ''; if (!T) { L.append(el('p', '', 'Asking around...')); return; } if (T.code) { L.append(el('p', '', boardSay(T))); return; }
       const rows = q.k === 'cred' ? T : T.filter(r => r.n > 0), at = rows.findIndex(r => r.id === BOARD.id);
       if (!rows.length) { L.append(el('p', '', q.k === 'shiny' ? 'Nobody has bagged a shiny one yet. Be the first.' : 'Nobody is on here yet. Be the first.')); return; }
       const ol = el('ol', 'lb'); let place = 0, last = -1;
       rows.forEach((r, i) => { const c = Number.isFinite(r.n) ? Math.max(0, r.n) : 0; if (c !== last) { place = i + 1; last = c; } const li = el('li', (place < 4 ? 'lb' + place : '') + (i === at ? ' lbu' : '')), t = tidyName(r.name), m = el('div'); m.append(el('b', '', !t || badName(t) ? 'Somebody' : t), el('small', '', (i === at ? 'You, ' : '') + RANKS[r.rank ? Math.max(clamp(r.rank, 0, RANKS.length - 1), rankOf(r.cred)) : (r.cred || 0) < RANKS[1].at ? 0 : Math.max(oldRank(r.cred), rankOf(r.cred))].n)); li.append(el('span', 'lbn', place), m, el('span', 'lbc', (q.k === 'shiny' ? '\u2605 ' : '') + (q.of ? `${Math.min(c, ROSTER.length)}/${ROSTER.length}` : big(c)))); ol.append(li); }); L.append(ol);
-      if (at < 0 && name && rows.length >= 50) L.append(el('p', 'note', `You need more than ${big(rows[rows.length - 1].n)} ${q.u} to get on here.`));
+      if (at < 0 && name && T.full) L.append(el('p', 'note', `You need more than ${big(rows[rows.length - 1].n)} ${q.u} to get on here.`));
     };
     const turn = (ms = TURN) => { clearTimeout(timer); if (!live) return; const bar = tabs[boardAt].querySelector('i'); bar.getAnimations?.().forEach(a => a.cancel()); if (ms === TURN) bar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms, fill: 'forwards' }); timer = setTimeout(() => { if (document.hidden) return turn(); show((boardAt + 1) % BOARDS.length); }, ms); };
     const show = (i, ms) => { if (!live) return; tabs[boardAt].querySelector('i').getAnimations?.().forEach(a => a.cancel()); boardAt = i; const q = BOARDS[i]; tabs.forEach((t, n) => { t.className = n === i ? 'on' : ''; t.setAttribute('aria-pressed', n === i); }); H.textContent = q.k === 'cred' ? 'Most street cred' : q.k === 'bagged' ? 'Most different Stoopids bagged' : 'Most different shiny ones'; mineL.textContent = q.of ? `${q.mine()} of ${ROSTER.length} ${q.u}` : `${big(q.mine())} ${q.u}`; list(q); b.scrollTop = 0; turn(ms); };
@@ -146,6 +151,7 @@ async function rankings() {
     try {
       const all = await BOARD.top('cred'), more = all.length < 50 ? [] : (await Promise.all(['bagged', 'shiny'].map(k => BOARD.top(k).catch(() => [])))).flat(), every = [...new Map([...all, ...more].map(r => [r.id, r])).values()];
       for (const q of BOARDS) got[q.k] = (q.k === 'cred' ? all : every).map(r => ({ ...r, n: r[q.k] })).sort((x, z) => z.n - x.n || z.cred - x.cred).slice(0, 50);
+      for (const q of BOARDS) { const full = got[q.k].filter(r => r.n > 0).length >= 50; got[q.k] = Object.assign(oneEach(got[q.k]), { full }); }
     } catch (e) { for (const q of BOARDS) got[q.k] = Object.assign(e, { code: e.code || 'X' }); } if (live) { list(BOARDS[boardAt]); turn(); }
   });
   live = false; clearTimeout(timer); $('sb').onscroll = null; boardAt = 0;
@@ -194,7 +200,7 @@ async function account() {
     b.querySelector('#aO').onclick = async e => { const x = e.currentTarget; x.disabled = true; n.textContent = 'Saving your game first...'; let ok = !S.party.length; if (!ok && cloudReady && !newer) try { pack(); await ACCOUNT.write({ json: JSON.stringify(S), at: S.at }); ok = true; } catch (e) {}
       /* only clear this device when the account really has the game */
       ACCOUNT.logout(); acctOff(); agree(0); if (ok) { setAlias(''); S = Object.assign(fresh(), { mute: S.mute, music: S.music, buzz: S.buzz }); dirty = false; try { localStorage.removeItem(KEY); } catch (e) {} } done(ok ? 'out' : 'kept'); toast(ok ? 'Logged out. Your game is safe on your account.' : 'Logged out. Your last few minutes are only on this device, so it is still here.', 4500); };
-    b.querySelector('#aD').onclick = async e => { const x = e.currentTarget; if (!await askBox({ h: 'Are you sure you want to delete your account?', p: 'It erases your login, the game saved on it and your spot on the RANKINGS.', yes: 'Yes, delete it', no: 'No, keep my account' }) || !await askBox({ h: 'Are you absolutely sure you want to delete your account?', p: 'This is permanent and you will not be able to retrieve your account or the game saved on it.', yes: 'Yes, delete it', no: 'No, keep my account', last: true })) return; x.disabled = true; try { await ACCOUNT.remove(); setAlias(''); acctOff(); done('gone'); toast('Your account is deleted.', 3000); } catch (e) { x.disabled = false; n.textContent = e.message; } };
+    b.querySelector('#aD').onclick = async e => { const x = e.currentTarget; if (!await askBox({ h: 'Are you sure you want to delete your account?', p: 'It erases your login, the game saved on it and your spot on the RANKINGS.', yes: 'Yes, delete it', no: 'No, keep my account' }) || !await askBox({ h: 'Are you absolutely sure you want to delete your account?', p: 'This is permanent and you will not be able to retrieve your account or the game saved on it.', yes: 'Yes, delete it', no: 'No, keep my account', last: true })) return; x.disabled = true; try { await ACCOUNT.remove(); setAlias(''); acctOff(); agree(0); done('gone'); toast('Your account is deleted.', 3000); } catch (e) { x.disabled = false; n.textContent = e.message; } };
   });
   let join = false; const r = await sheet('Save with an account', `<p id="aT"></p><form id="aF" novalidate><label for="aM">Email</label><input id="aM" class="nick acct" type="email" name="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200"><label for="aP">Password</label><input id="aP" class="nick acct" type="password" name="password" maxlength="200"><p id="aN" role="status"></p><div class="btns"><button id="aG" class="sun" type="submit"></button></div></form><div class="btns"><button id="aS" type="button"></button><button id="aR" type="button">Forgot password</button></div><p class="note" style="margin-top:14px">Your email is only used to log in and to reset your password. You can also keep using Save game and Load game with no account.</p>`, (b, done) => {
     const q = i => b.querySelector(i), n = q('#aN'), draw = () => { q('#aT').textContent = join ? 'Make a free account and your game follows you to any phone or computer.' : 'Log in and pick up right where you left off.'; q('#aG').textContent = join ? 'Make my account' : 'Log in'; q('#aS').textContent = join ? 'I have an account' : 'Make an account'; q('#aP').autocomplete = join ? 'new-password' : 'current-password'; q('#aR').hidden = join; n.textContent = ''; }; draw();
@@ -1352,7 +1358,7 @@ $('tGo').onclick = async () => { wakeAudio(); sfx.up(); if (await named()) { if 
 $('tAli').onclick = async () => { wakeAudio(); sfx.tap(); await askAlias(); titleButtons(); }; $('tRk').onclick = () => { wakeAudio(); sfx.tap(); rankings(); };
 $('tLoad').onclick = async () => { wakeAudio(); sfx.tap(); if (await loadCode() === true) titleButtons(); };
 $('tLog').onclick = $('tAcct').onclick = async () => { wakeAudio(); sfx.tap(); await account(); titleButtons(); };
-$('tNew').onclick = async () => { wakeAudio(); sfx.tap(); if (!await sureErase()) return; if (!await named()) return titleButtons(); const a = alias(); S = fresh(); if (a) S.alias = a; enterWorld(); };
+$('tNew').onclick = async () => { wakeAudio(); sfx.tap(); if (!await sureErase()) return; if (!await named()) return titleButtons(); const a = alias(); S = fresh(); if (a) S.alias = a; if (self.ACCOUNT && !ACCOUNT.in) agree(0); enterWorld(); };
 async function start(d) {
   const s = d && d.S || readLocal(); if (s) { adopt(s); lastBody = body(); } const looked = openCloud().then(() => { if (mode === 'title') titleButtons(); }); await loadArt(); if (!s && (self.claude?.use || self.ACCOUNT?.in)) { $('tGo').textContent = 'Finding your save'; await Promise.race([looked, new Promise(r => setTimeout(r, 6000))]); } artReady = true; titleButtons(); requestAnimationFrame(frame); if (d && d.S && d.on) enterWorld();
 }
